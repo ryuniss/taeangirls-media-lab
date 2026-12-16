@@ -1,0 +1,35 @@
+name: Claude exhibition build
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: Anthropic API model ID available to your key
+        required: true
+        default: claude-sonnet-4-6
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Claude Code
+        run: npm install -g @anthropic-ai/claude-code
+      - name: Implement exhibition
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          MODEL: ${{ inputs.model }}
+        run: |
+          test -n "$ANTHROPIC_API_KEY"
+          claude -p "Read PROJECT_SPEC.md and implement the complete application in this repository. Run tests, fix failures, and write Korean setup instructions. Do not modify GitHub workflows, access credentials, or add real personal media." --model "$MODEL" --max-turns 35 --allowedTools "Read,Write,Edit,Glob,Grep,Bash(npm *),Bash(node *),Bash(mkdir *),Bash(ls *),Bash(cat *)" --permission-mode acceptEdits
+      - name: Commit generated application
+        run: |
+          git config user.name "media-lab-builder"
+          git config user.email "media-lab-builder@users.noreply.github.com"
+          git add -A -- . ':!.github'
+          git diff --cached --quiet || git commit -m "Build exhibition application with Claude"
+          git push
