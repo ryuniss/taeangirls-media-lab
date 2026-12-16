@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>베젤 보정 패턴 (Bezel calibration)</title>
+<style>
+  html, body { margin: 0; background: #000; overflow: hidden; color: #fff; font-family: sans-serif; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #hud { position: fixed; left: 10px; bottom: 10px; background: rgba(0,0,0,.7); padding: 8px 12px; font-size: 14px; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<div id="hud"></div>
+<script>
+// Draws one third of a virtual wide canvas: (5760 + 2*bezel) x 1080.
+// Diagonal lines and circles cross the screen borders; adjust "bezel" with
+// the ← / → keys until the lines look continuous across the physical gaps.
+// URL: /station/calibrate.html?role=left&bezel=0
+(function () {
+  var q = new URLSearchParams(location.search);
+  var role = q.get('role') || 'center';
+  var bezel = parseInt(q.get('bezel') || localStorage.getItem('ml-bezel') || '0', 10);
+  var c = document.getElementById('c'); var g = c.getContext('2d');
+  function draw() {
+    var idx = { left: 0, center: 1, right: 2 }[role] || 0;
+    var W = 5760 + 2 * bezel; var x0 = idx * (1920 + bezel);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = '#000'; g.fillRect(0, 0, 1920, 1080);
+    g.translate(-x0, 0);
+    g.strokeStyle = '#fff'; g.lineWidth = 4;
+    for (var k = -1080; k < W; k += 240) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k + 1080, 1080); g.stroke(); }
+    g.strokeStyle = '#ffd400';
+    for (var k2 = 0; k2 < W + 1080; k2 += 240) { g.beginPath(); g.moveTo(k2, 0); g.lineTo(k2 - 1080, 1080); g.stroke(); }
+    g.strokeStyle = '#0cf'; g.lineWidth = 8;
+    [1920 + bezel / 2, 2 * 1920 + 1.5 * bezel].forEach(function (cx) { g.beginPath(); g.arc(cx, 540, 400, 0, Math.PI * 2); g.stroke(); });
+    g.fillStyle = '#f33'; g.fillRect(0, 530, W, 20);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    document.getElementById('hud').textContent = 'role=' + role + '  bezel=' + bezel + 'px  (←/→ 1px, Shift ±10px)  → split-finale.sh <master> ' + bezel;
+  }
+  document.addEventListener('keydown', function (e) {
+    var d = e.shiftKey ? 10 : 1;
+    if (e.key === 'ArrowRight') bezel += d; else if (e.key === 'ArrowLeft') bezel = Math.max(0, bezel - d); else return;
+    localStorage.setItem('ml-bezel', bezel); draw();
+  });
+  draw();
+})();
+</script>
+</body>
+</html>

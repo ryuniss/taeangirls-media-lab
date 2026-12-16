@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>태안여고 미디어랩 — 스테이션</title>
+  <link rel="stylesheet" href="/station/station.css">
+  <script type="importmap">
+    { "imports": { "three": "/vendor/three/build/three.module.js", "three/addons/": "/vendor/three/examples/jsm/" } }
+  </script>
+</head>
+<body>
+  <div id="stage">
+    <video id="animVideo" class="layer" muted playsinline preload="auto"></video>
+    <div id="glbLayer" class="layer hidden"></div>
+    <video id="mainVideo" class="layer hidden" playsinline preload="auto"></video>
+    <canvas id="placeholder" class="layer hidden" width="1920" height="1080"></canvas>
+  </div>
+
+  <div id="instruction" class="instruction"></div>
+  <div id="confidence" class="confidence hidden"><div id="confidenceBar"></div></div>
+  <div id="notice" class="notice hidden"></div>
+  <div id="offline" class="offline hidden">● 연결 끊김 — 다시 연결 중</div>
+
+  <div id="startOverlay" class="overlay hidden">
+    <div>
+      <p class="big">화면을 한 번 눌러 주세요</p>
+      <p class="small">브라우저 정책 때문에 소리 재생을 위해 한 번의 클릭이 필요합니다.<br>(Click once to allow sound playback)</p>
+    </div>
+  </div>
+
+  <div id="debug" class="debug hidden">
+    <div id="debugText"></div>
+    <video id="cameraPreview" muted playsinline></video>
+    <div class="buttons">
+      <button id="btnTrigger">테스트 인식 (T)</button>
+      <button id="btnSkip">영상 건너뛰기 (S)</button>
+      <button id="btnFullscreen">전체화면 (F)</button>
+    </div>
+    <p class="keys">D: 디버그 표시 · T: 테스트 인식 · S: 현재 영상 건너뛰기 · F: 전체화면</p>
+  </div>
+
+  <canvas id="frameCanvas" class="hidden"></canvas>
+
+  <script src="/shared/protocol.js"></script>
+  <script src="/shared/clock.js"></script>
+  <script src="/shared/stationMachine.js"></script>
+  <script src="/shared/recognizerCore.js"></script>
+  <script src="/station/media.js"></script>
+  <script src="/station/station.js"></script>
+</body>
+</html>

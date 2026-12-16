@@ -1,0 +1,159 @@
+{
+  "coordinator": {
+    "port": 8080,
+    "host": "0.0.0.0",
+    "readyTimeoutMs": 20000,
+    "startLeadMs": 3000,
+    "finaleEndGraceMs": 5000,
+    "staleClientMs": 10000,
+    "proceedWithoutAllReady": true
+  },
+  "stationServer": {
+    "port": 8081,
+    "defaultCoordinatorUrl": "ws://localhost:8080"
+  },
+  "recognition": {
+    "processWidth": 320,
+    "intervalMs": 200,
+    "orbFeatures": 500,
+    "referenceMaxSize": 480,
+    "ratioTest": 0.75,
+    "minGoodMatches": 15,
+    "minInliers": 14,
+    "minInlierRatio": 0.35,
+    "detectingInliers": 7,
+    "requiredConsecutiveFrames": 4,
+    "motionThreshold": 0.04,
+    "greetingHoldMs": 6000,
+    "greetingCooldownMs": 20000
+  },
+  "sync": {
+    "pingIntervalMs": 2000,
+    "pingSamples": 8,
+    "hardSeekThresholdSec": 0.5,
+    "softThresholdSec": 0.03,
+    "maxRateAdjust": 0.05
+  },
+  "finale": {
+    "durationSec": 60,
+    "audioRoles": [
+      "center"
+    ]
+  },
+  "stations": {
+    "left": {
+      "label": "왼쪽",
+      "referenceImages": [
+        "media/left/reference/PLACEHOLDER_reference.png"
+      ],
+      "individualVideo": {
+        "src": "media/left/individual.mp4",
+        "placeholderDurationSec": 8
+      },
+      "finaleSegment": "media/finale/finale_left.mp4",
+      "animations": {
+        "idle": {
+          "type": "video",
+          "src": "media/left/anim/idle.mp4",
+          "loop": true
+        },
+        "greeting": {
+          "type": "video",
+          "src": "media/left/anim/greeting.mp4",
+          "loop": false
+        },
+        "detecting": {
+          "type": "video",
+          "src": "media/left/anim/detecting.mp4",
+          "loop": true
+        },
+        "recognized": {
+          "type": "video",
+          "src": "media/left/anim/recognized.mp4",
+          "loop": false
+        },
+        "waiting": {
+          "type": "video",
+          "src": "media/left/anim/waiting.mp4",
+          "loop": true
+        }
+      }
+    },
+    "center": {
+      "label": "가운데",
+      "referenceImages": [
+        "media/center/reference/PLACEHOLDER_reference.png"
+      ],
+      "individualVideo": {
+        "src": "media/center/individual.mp4",
+        "placeholderDurationSec": 8
+      },
+      "finaleSegment": "media/finale/finale_center.mp4",
+      "animations": {
+        "idle": {
+          "type": "video",
+          "src": "media/center/anim/idle.mp4",
+          "loop": true
+        },
+        "greeting": {
+          "type": "video",
+          "src": "media/center/anim/greeting.mp4",
+          "loop": false
+        },
+        "detecting": {
+          "type": "video",
+          "src": "media/center/anim/detecting.mp4",
+          "loop": true
+        },
+        "recognized": {
+          "type": "video",
+          "src": "media/center/anim/recognized.mp4",
+          "loop": false
+        },
+        "waiting": {
+          "type": "video",
+          "src": "media/center/anim/waiting.mp4",
+          "loop": true
+        }
+      }
+    },
+    "right": {
+      "label": "오른쪽",
+      "referenceImages": [
+        "media/right/reference/PLACEHOLDER_reference.png"
+      ],
+      "individualVideo": {
+        "src": "media/right/individual.mp4",
+        "placeholderDurationSec": 8
+      },
+      "finaleSegment": "media/finale/finale_right.mp4",
+      "animations": {
+        "idle": {
+          "type": "video",
+          "src": "media/right/anim/idle.mp4",
+          "loop": true
+        },
+        "greeting": {
+          "type": "video",
+          "src": "media/right/anim/greeting.mp4",
+          "loop": false
+        },
+        "detecting": {
+          "type": "video",
+          "src": "media/right/anim/detecting.mp4",
+          "loop": true
+        },
+        "recognized": {
+          "type": "video",
+          "src": "media/right/anim/recognized.mp4",
+          "loop": false
+        },
+        "waiting": {
+          "type": "video",
+          "src": "media/right/anim/waiting.mp4",
+          "loop": true
+        }
+      }
+    }
+  }
+}

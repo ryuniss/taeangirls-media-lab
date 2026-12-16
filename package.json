@@ -1,0 +1,27 @@
+{
+  "name": "taeangirls-media-lab",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Taean Girls' Media Lab - local-first three-iMac synchronized exhibition",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=16"
+  },
+  "scripts": {
+    "coordinator": "node src/coordinator/server.js",
+    "station": "node src/station/server.js",
+    "station:left": "node src/station/server.js --role left",
+    "station:center": "node src/station/server.js --role center",
+    "station:right": "node src/station/server.js --role right",
+    "dev": "node scripts/dev-all.js",
+    "placeholders": "node scripts/make-placeholder-references.js",
+    "check-media": "node scripts/check-media.js",
+    "test": "node scripts/run-tests.js",
+    "test:browser": "node scripts/browser-smoke.js"
+  },
+  "dependencies": {
+    "@techstark/opencv-js": "4.10.0-release.1",
+    "three": "0.160.0",
+    "ws": "^8.18.0"
+  }
+}
