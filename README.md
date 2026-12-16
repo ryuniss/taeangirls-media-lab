@@ -5,7 +5,8 @@ Each station recognizes a printed artwork with its own camera (OpenCV.js, in-bro
 machine), plays its state animations and an individual video, and when all three have finished, the three
 1920×1080 finale segments of a 5760×1080 master start together on a shared clock.
 
-**설치·실행 안내 (한국어): [`docs/INSTALL_macOS.md`](docs/INSTALL_macOS.md)** ·
+**설치 당일 단계별 체크리스트 (한국어): [`docs/SETUP_KO.md`](docs/SETUP_KO.md)** ·
+상세 설치·실행 안내 (한국어): [`docs/INSTALL_macOS.md`](docs/INSTALL_macOS.md) ·
 베젤 보정: [`docs/BEZEL_CALIBRATION.md`](docs/BEZEL_CALIBRATION.md) ·
 미검증 하드웨어 항목: [`docs/HARDWARE_UNTESTED.md`](docs/HARDWARE_UNTESTED.md) ·
 미디어 배치: [`media/README.md`](media/README.md)

@@ -1,5 +1,9 @@
 # macOS 설치 및 실행 가이드 (iMac 3대)
 
+> 설치 당일에는 단계별 체크리스트 [`SETUP_KO.md`](SETUP_KO.md)를 먼저 보세요.
+> zip/USB로 복사했다면 `chmod +x scripts/macos/*.command scripts/*.sh` 및
+> `xattr -dr com.apple.quarantine <폴더>`가 필요할 수 있습니다.
+
 ## 0. 구성 개요
 ```
  [왼쪽 iMac]            [가운데 iMac]                    [오른쪽 iMac]
