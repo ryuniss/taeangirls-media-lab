@@ -5,13 +5,16 @@ on:
       model:
         description: Anthropic API model ID available to your key
         required: true
-        default: claude-sonnet-4-6
+        default: claude-opus-5-5
+concurrency:
+  group: exhibition-build
+  cancel-in-progress: false
 permissions:
   contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,16 +23,41 @@ jobs:
       - name: Install Claude Code
         run: npm install -g @anthropic-ai/claude-code
       - name: Implement exhibition
+        id: implement
+        continue-on-error: true
+        timeout-minutes: 85
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           MODEL: ${{ inputs.model }}
         run: |
           test -n "$ANTHROPIC_API_KEY"
-          claude -p "Read PROJECT_SPEC.md and implement the complete application in this repository. Run tests, fix failures, and write Korean setup instructions. Do not modify GitHub workflows, access credentials, or add real personal media." --model "$MODEL" --max-turns 35 --allowedTools "Read,Write,Edit,Glob,Grep,Bash(npm *),Bash(node *),Bash(mkdir *),Bash(ls *),Bash(cat *)" --permission-mode acceptEdits
+          claude -p "Read PROJECT_SPEC.md and inspect existing code and BUILD_PROGRESS.md if present. Resume incomplete work. Implement the application in small working increments. Update BUILD_PROGRESS.md after each milestone with completed work, remaining tasks and test status. Prioritize core functionality. Do not modify GitHub workflows, access credentials, or add real personal media." --model "$MODEL" --max-turns 100 --verbose --output-format stream-json --allowedTools "Read,Write,Edit,Glob,Grep,Bash(npm *),Bash(node *),Bash(mkdir *),Bash(ls *),Bash(cat *)" --permission-mode acceptEdits
       - name: Commit generated application
+        if: ${{ always() && steps.implement.outcome != 'skipped' }}
         run: |
           git config user.name "media-lab-builder"
           git config user.email "media-lab-builder@users.noreply.github.com"
           git add -A -- . ':!.github'
           git diff --cached --quiet || git commit -m "Build exhibition application with Claude"
-          git push
+          git push origin HEAD:main
+      - name: Test and review application
+        if: ${{ steps.implement.outcome == 'success' }}
+        id: review
+        continue-on-error: true
+        timeout-minutes: 25
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          MODEL: ${{ inputs.model }}
+        run: |
+          claude -p "Review PROJECT_SPEC.md against existing implementation. Run tests, fix failures, and write Korean setup instructions. Update BUILD_PROGRESS.md with actual test results and remaining issues. Do not modify GitHub workflows, access credentials, or add real personal media." --model "$MODEL" --max-turns 35 --verbose --output-format stream-json --allowedTools "Read,Write,Edit,Glob,Grep,Bash(npm *),Bash(node *),Bash(mkdir *),Bash(ls *),Bash(cat *)" --permission-mode acceptEdits
+      - name: Save review checkpoint
+        if: ${{ always() && steps.review.outcome != 'skipped' && steps.review.outcome != '' }}
+        run: |
+          git add -A -- . ':!.github'
+          git diff --cached --quiet || git commit -m "Save exhibition review checkpoint"
+          git push origin HEAD:main
+      - name: Report incomplete execution
+        if: ${{ always() && (steps.implement.outcome != 'success' || steps.review.outcome != 'success') }}
+        run: |
+          echo "Build incomplete; inspect saved checkpoints and start a new workflow on main to resume."
+          exit 1
