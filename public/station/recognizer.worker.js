@@ -26,17 +26,49 @@ var poll = setInterval(function () {
     clearInterval(poll);
     cvLib = c;
     post('cv_ready', {});
-    if (pendingRefs.length) loadRefs();
+    if (pendingRefs.length || options.mode === 'face') loadRefs();
   } else if (waited > 60000) {
     clearInterval(poll);
     post('error', { error: 'OpenCV.js 초기화 시간 초과' });
   }
 }, 50);
 
-function loadRefs() {
+// Only a presence flag leaves the worker. No identity features or face crops.
+async function faceDetector(cv) {
+  const response = await fetch('/station/face.xml');
+  if (!response.ok) throw new Error('face model HTTP ' + response.status);
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  cv.FS_createDataFile('/', 'face.xml', bytes, true, false, false);
+  const classifier = new cv.CascadeClassifier();
+  if (!classifier.load('face.xml')) throw new Error('face model unavailable');
+  const gray = new cv.Mat();
+  const faces = new cv.RectVector();
+  return {
+    processFrame(image) {
+      const frame = cv.matFromImageData(image);
+      try {
+        cv.cvtColor(frame, gray, cv.COLOR_RGBA2GRAY);
+        cv.equalizeHist(gray, gray);
+        classifier.detectMultiScale(gray, faces, 1.12, 5, 0, new cv.Size(44,44), new cv.Size(0,0));
+        const ok = faces.size() > 0;
+        return {best:{id:'face', ok, good:Number(ok), inliers:0}};
+      } finally { frame.delete(); }
+    },
+    dispose() {
+      faces.delete(); gray.delete(); classifier.delete(); cv.FS_unlink('/face.xml');
+    }
+  };
+}
+
+async function loadRefs() {
   if (!cvLib) return;
   try {
     if (recognizer) recognizer.dispose();
+    if (options.mode === 'face') {
+      recognizer = await faceDetector(cvLib);
+      post('refs_ready', {refs:['face']});
+      return;
+    }
     recognizer = new MLRecognizerCore.Recognizer(cvLib, options);
     var infos = pendingRefs.map(function (r) { return recognizer.addReference(r.id, r.imageData); });
     pendingRefs = [];

@@ -52,25 +52,34 @@ function drawText(img, w, h, text, x, y, scale, c) {
 function makePattern(label, width = 800, height = 600) {
   const rand = rng(seedFor(label));
   const data = new Uint8ClampedArray(width * height * 4);
-  fillRect(data, width, height, 0, 0, width, height, [245, 245, 240]);
-  // Asymmetric high-contrast blocks, rings and strokes -> many ORB corners.
-  for (let i = 0; i < 160; i++) {
-    const rw = 8 + Math.floor(rand() * 70); const rh = 8 + Math.floor(rand() * 70);
-    const x = Math.floor(rand() * width); const y = Math.floor(rand() * (height - 110)) + 100;
-    const v = Math.floor(rand() * 3);
-    const col = [Math.floor(rand() * 200), Math.floor(rand() * 200), Math.floor(rand() * 200)];
-    if (v === 0) fillRect(data, width, height, x, y, rw, rh, col);
-    else if (v === 1) { fillRect(data, width, height, x, y, rw, 6, col); fillRect(data, width, height, x, y, 6, rh, col); }
-    else {
-      for (let k = 0; k < 4; k++) fillRect(data, width, height, x + k * 10, y + (k % 2) * 10, 8, 8, col);
-    }
+  const theme = {
+    left: [[255,240,207],[221,65,23],[255,170,21]],
+    center: [[255,231,239],[163,31,91],[241,111,139]],
+    right: [[220,239,255],[42,55,155],[50,164,219]]
+  }[label] || [[255,245,217],[30,50,105],[53,160,140]];
+  const rect = (x,y,w,h,color) => fillRect(data,width,height,x,y,w,h,color);
+  const ink = [38,27,53];
+  rect(0,0,width,height,theme[0]);
+  // Deterministic confetti provides different ORB corners for each card.
+  for (let i=0;i<235;i++) {
+    const x=20+Math.floor(rand()*(width-80)), y=20+Math.floor(rand()*(height-80));
+    const n=6+Math.floor(rand()*10), color=[ink,theme[1],theme[2]][i%3];
+    rect(x,y,n*3,n,color);
+    if(i%4) rect(x+n,y-n,n,n*3,color);
+    if(i%3) rect(x+2*n,y+n,n,n,ink);
   }
-  // Header band with the label so nobody mistakes it for real artwork.
-  fillRect(data, width, height, 0, 0, width, 90, [20, 20, 20]);
-  drawText(data, width, height, 'PLACEHOLDER', 20, 12, 5, [255, 210, 0]);
-  drawText(data, width, height, label, 20, 56, 4, [255, 255, 255]);
-  fillRect(data, width, height, 0, 0, width, 6, [255, 0, 0]);
-  fillRect(data, width, height, 0, height - 6, width, 6, [255, 0, 0]);
+  const marks = {
+    left: ['000010000','000111000','000111000','111111111','011111110','001111100','001101100','011000110'],
+    center: ['000111000','000111000','011111110','111222111','111222111','111222111','011111110','000111000','000111000'],
+    right: ['000111100','001110000','011100000','111100000','111110000','111111001','011111111','001111110','000111100']
+  };
+  const unit=Math.floor(Math.min(width,height)/20);
+  const rows=marks[label] || marks.left;
+  const x=Math.floor((width-unit*9)/2), y=Math.floor((height-unit*rows.length)/2);
+  rect(x-unit,y-unit,11*unit,(rows.length+2)*unit,theme[0]);
+  for(const offset of [7,0]) rows.forEach((row,j)=>[...row].forEach((c,i)=>{
+    if(c!=='0') rect(x+i*unit+offset,y+j*unit+offset,unit,unit,offset?ink:theme[Number(c)]);
+  }));
   return { width, height, data };
 }
 

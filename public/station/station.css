@@ -1,19 +1,12 @@
+@font-face{font-family:Jua;src:url("fonts/Jua-Regular.ttf") format("truetype");font-display:swap;font-weight:100 900}
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #000; overflow: hidden; cursor: none;
-  font-family: "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif; color: #fff; }
+  font-family: "Jua", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif; color: #fff; }
 body.debug-on { cursor: default; }
 #stage { position: fixed; inset: 0; background: #000; }
 .layer { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
 #mainVideo.finale { object-fit: fill; } /* each segment is exactly 1920x1080; fill avoids letterbox mismatch */
 .hidden { display: none !important; }
 
-.instruction { position: fixed; left: 0; right: 0; bottom: 7vh; text-align: center; font-size: 3.2vw; font-weight: 600;
-  text-shadow: 0 0 12px rgba(0,0,0,0.9); letter-spacing: 0.02em; transition: opacity 0.4s; pointer-events: none; }
-.instruction:empty { opacity: 0; }
-.confidence { position: fixed; left: 35vw; right: 35vw; bottom: 4vh; height: 6px; background: rgba(255,255,255,0.2); border-radius: 3px; overflow: hidden; }
-#confidenceBar { height: 100%; width: 0%; background: #ffd400; transition: width 0.2s; }
-.notice { position: fixed; top: 2vh; left: 50%; transform: translateX(-50%); background: rgba(160, 20, 20, 0.85); padding: 0.6em 1.2em;
-  border-radius: 8px; font-size: 1.2vw; max-width: 80vw; text-align: center; }
-.offline { position: fixed; top: 1vh; right: 1vw; font-size: 0.9vw; color: #ff6b6b; opacity: 0.8; }
 .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.85); display: flex; align-items: center; justify-content: center; text-align: center; cursor: pointer; z-index: 20; }
 .overlay .big { font-size: 3vw; margin: 0 0 0.5em; }
 .overlay .small { font-size: 1.2vw; opacity: 0.7; }
@@ -24,3 +17,50 @@ body.debug-on { cursor: default; }
 .debug .buttons { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
 .debug button { font-size: 12px; padding: 4px 8px; }
 .debug .keys { opacity: 0.6; margin: 6px 0 0; }
+/* Keep all positions relative to the visible 16:9 frame, even with letterboxing. */
+.instruction {
+  position:fixed; inset:0; margin:auto; width:min(100vw,177.77778vh);
+  aspect-ratio:16/9; container-type:inline-size; pointer-events:none;
+  font-family:Jua,"Apple SD Gothic Neo",sans-serif; font-synthesis:none;
+  --ink:#493730; --accent:#b7431f; --entrance:lift; --speed:.48s;
+}
+[data-role=center] { --ink:#44313c; --accent:#a82e58; --entrance:reveal; --speed:.69s }
+[data-role=right] { --ink:#292f45; --accent:#4145a3; --entrance:slide; --speed:.52s }
+.words { position:absolute; inset:0; color:var(--ink); transition:opacity .16s, translate .16s }
+.words.leave { opacity:0; translate:0 -.42cqw }
+.words > div { position:absolute; white-space:nowrap; line-height:1.16; letter-spacing:-.035em; transform:translate(-50%,-50%) }
+.before { left:17%; top:40% }
+.after { left:83%; top:54% }
+.words span {
+  display:block; font-size:min(4.08cqw,var(--limit)); letter-spacing:-.032em;
+  animation:var(--entrance) var(--speed) cubic-bezier(.19,.76,.19,1) both;
+}
+.words .key { font-size:min(7.6cqw,var(--limit)); letter-spacing:-.047em; color:var(--accent); line-height:1.12 }
+.words small { font-size:.63em; letter-spacing:-.03em; color:var(--ink); margin-left:.035em }
+[data-cue=hello] .before {left:18.5%;top:36%}
+[data-cue=hello] .before .key { font-size:7.75cqw; color:var(--ink) }
+[data-cue=hello] .after {left:81%;top:51%}
+[data-cue=hello] .after .key { font-size:8.35cqw; line-height:1.09; margin:.026em 0 .04em -.028em }
+[data-cue=hello] .after span:last-child {font-size:4.52cqw}
+[data-cue=close] .before {left:15.9%;top:25%}
+[data-cue=close] .after {top:68%;left:84%}
+[data-cue=close] .before .key {margin:.035em 0}
+[data-cue=card] .before, [data-cue=waiting] .before {top:55%}
+[data-cue=card] .after, [data-cue=waiting] .after {top:34%}
+[data-role=left][data-cue=card] .before {top:36%;left:15%}
+[data-cue=hold] .before, [data-cue=detecting] .before {top:44%}
+[data-cue=hold] .after, [data-cue=detecting] .after {top:46%}
+[data-cue=detecting] .words span {animation-duration:.22s}
+@keyframes lift {from {opacity:0;translate:0 1.2cqw} 72% {translate:0 -.11cqw} to {opacity:1;translate:0 0}}
+@keyframes reveal {from {opacity:0;translate:0 .65cqw} to {opacity:1;translate:0 0}}
+@keyframes slide {from {opacity:0;translate:.95cqw .3cqw} to {opacity:1;translate:0 0}}
+.notice,.offline { position:fixed; top:4%; left:50%; translate:-50%; font-size:2vw; color:#493049; text-align:center }
+body:has(.notice:not(.hidden)) :is(.instruction,.offline) {visibility:hidden}
+@media (prefers-reduced-motion:reduce) { .words, .words * {animation:none!important; transition:none!important} }
+
+[data-cue=looking] .before,[data-cue=retryCard] .before {left:12%;top:28%}
+[data-cue=looking] .after,[data-cue=retryCard] .after {left:88%;top:66%}
+[data-cue=looking] span,[data-cue=retryCard] span {font-size:min(4.1cqw,var(--limit))}
+[data-cue=looking] .key,[data-cue=retryCard] .key {font-size:min(4.7cqw,var(--limit))}
+.instruction {z-index:2}
+.notice,.offline {z-index:3}

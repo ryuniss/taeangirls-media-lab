@@ -56,12 +56,13 @@ test('OpenCV.js pipeline recognizes the correct placeholder and rejects others',
     const info = rec.addReference(role, refs[role]);
     assert.ok(info.keypoints > 100, role + ' reference has features: ' + info.keypoints);
   }
-  // Camera sees the CENTER reference, rotated and scaled, with noise.
-  const frame = simulateCamera(refs.center, 320, 240, { scale: 0.6, angle: 0.2, seed: 3 });
-  const out = rec.processFrame(frame);
-  assert.strictEqual(out.best.id, 'center', JSON.stringify(out.results));
-  assert.strictEqual(out.best.ok, true, JSON.stringify(out.best));
-  for (const r of out.results) if (r.id !== 'center') assert.strictEqual(r.ok, false, 'false positive on ' + r.id);
+  for (const role of Object.keys(refs)) {
+    const frame = simulateCamera(refs[role], 320, 240, { scale: 0.6, angle: 0.2, seed: 3 });
+    const out = rec.processFrame(frame);
+    assert.strictEqual(out.best.id, role, JSON.stringify(out.results));
+    assert.strictEqual(out.best.ok, true, JSON.stringify(out.best));
+    for (const r of out.results) if (r.id !== role) assert.strictEqual(r.ok, false, 'false positive on ' + r.id);
+  }
 
   // Empty scene (only noise) -> no recognition.
   const blank = simulateCamera({ width: 1, height: 1, data: new Uint8ClampedArray([90, 80, 70, 255]) }, 320, 240, { scale: 0.01, seed: 9 });

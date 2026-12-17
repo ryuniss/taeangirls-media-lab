@@ -1,0 +1,41 @@
+<!doctype html><html lang="ko"><meta charset="utf-8">
+<title>전시 콘텐츠 교체</title>
+<style>
+body{max-width:46rem;margin:8vh auto;padding:1em;font:18px/1.7 "Apple SD Gothic Neo",sans-serif;color:#272338;background:#fffaf5}
+form{padding:2rem;background:white;border:1px solid #e9ded5;border-radius:1rem}
+select,input,button{font:inherit;display:block;padding:.6rem;margin:.7rem 0;max-width:95%}
+button{background:#48245b;color:white;border:0;border-radius:.6rem;cursor:pointer}
+</style>
+<h1>전시 콘텐츠 교체</h1>
+<p>현재 컴퓨터의 파일만 바뀝니다. 기존 파일은 backups 폴더에 보관합니다. 전체 영상은 먼저 세 조각으로 나눠 각 컴퓨터에 맞는 조각을 선택하세요.</p>
+<form><label>바꿀 항목<select required></select></label>
+<label>새 파일<input required type="file"></label><button>선택한 파일로 교체</button>
+<output role="status"></output></form>
+<p>교체가 끝나면 관리자 화면에서 세 화면을 새로고침하고 전체 초기화를 눌러 주세요.</p>
+<a href="/station/cards.html">테스트 카드 인쇄</a>
+<script>
+const labels={reference:'그림 카드',individual:'개별 영상',finale:'전체 영상 조각',inspect:'가까이 살펴보기',return:'돌아서 복귀',idle:'대기',together:'합동 인사',greeting:'인사',detecting:'그림 살피기',recognized:'인식 성공',waiting:'친구 기다리기'};
+const select=document.querySelector('select'), input=document.querySelector('input'), statusLine=document.querySelector('output');
+fetch('/api/media-check').then(r=>r.json()).then(data=>{
+  document.querySelector('h1').prepend({left:'왼쪽',center:'가운데',right:'오른쪽'}[data.role]+' · ');
+  for(const m of data.media) if(/\.(mp4|png)$/i.test(m.src)) select.add(new Option(labels[m.kind.split(':').pop()]+' · '+(m.exists?(m.size/1048576).toFixed(2)+' MB':'없음'),m.kind));
+  select.onchange=()=>{input.value='';input.accept=select.value==='reference'?'image/png':'video/mp4';};
+  select.onchange();
+});
+document.querySelector('form').onsubmit=async e=>{
+ e.preventDefault();
+ const file=input.files[0], video=select.value!=='reference', el=document.createElement(video?'video':'img');
+ el.src=URL.createObjectURL(file);
+ const button=document.querySelector('button');button.disabled=true;
+ try{
+  await new Promise((ok,bad)=>{el[video?'onloadeddata':'onload']=ok;el.onerror=()=>bad(new Error('열 수 없는 파일입니다.'));});
+  if(video && (el.videoWidth!==1920 || el.videoHeight!==1080 || !Number.isFinite(el.duration))) throw new Error('1920 × 1080 영상을 선택하세요.');
+  if(select.value==='animation:together' && Math.abs(el.duration-12)>.04) throw new Error('합동 인사는 12초 영상입니다.');
+  if(select.value==='animation:return' && Math.abs(el.duration-8.2)>.04) throw new Error('복귀 영상은 8.2초입니다.');
+  if(select.value==='animation:inspect' && Math.abs(el.duration-6)>.04) throw new Error('카드 반응은 3.8초부터 반복되는 6초 영상입니다.');
+  statusLine.textContent='저장 중…';
+  const r=await fetch('/api/replace?kind='+encodeURIComponent(select.value),{method:'PUT',headers:{'X-Local-Media':'replace'},body:file});
+  statusLine.textContent=r.ok?'교체했습니다. 전시 화면을 새로고침하세요.':await r.text();
+ }catch(err){statusLine.textContent=err.message;}finally{button.disabled=false;URL.revokeObjectURL(el.src);}
+};
+</script></html>

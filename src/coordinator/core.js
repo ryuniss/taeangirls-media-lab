@@ -41,6 +41,7 @@ class CoordinatorCore {
     this.broadcast = opts.broadcast || (() => {});
     this.onChange = opts.onChange || (() => {});
     this.logger = opts.logger || (() => {});
+    this.welcomeAt = this.now() + 1500;
     this.sessionId = opts.initialSessionId || Math.floor(this.now() / 1000); // unique across restarts
     this.phase = P.PHASES.COLLECTING;
     this.stations = {};
@@ -86,16 +87,22 @@ class CoordinatorCore {
   hello(role, msg = {}) {
     if (!P.isRole(role)) return;
     const s = this.stations[role];
+    const justJoined = !s.connected || s.clientId !== msg.clientId;
     s.connected = true;
     s.clientId = msg.clientId || null;
     s.lastSeen = this.now();
     this.log('station connected', { role, clientSession: msg.sessionId });
 
-    this.send(role, { type: P.S2C.WELCOME, sessionId: this.sessionId, phase: this.phase, serverTime: this.now() });
+    const groupReady = justJoined && this.phase === P.PHASES.COLLECTING &&
+      P.ROLES.every(r => this.stations[r].connected && !this.stations[r].recognized);
+    if (groupReady) this.welcomeAt = this.now() + 1500;
+    const welcome = { type: P.S2C.WELCOME, welcomeAt: this.welcomeAt, sessionId: this.sessionId, phase: this.phase, serverTime: this.now() };
+    if (groupReady) this.broadcast(welcome);
+    else this.send(role, welcome);
 
     if (msg.sessionId !== this.sessionId) {
       // Stale or fresh client: force it onto the current session.
-      this.send(role, { type: P.S2C.RESET, sessionId: this.sessionId });
+      this.send(role, { type: P.S2C.RESET, welcomeAt: this.welcomeAt, sessionId: this.sessionId });
     } else if (msg.progress && this.phase === P.PHASES.COLLECTING) {
       // Merge progress the station made while disconnected (same session only).
       if (msg.progress.recognized) s.recognized = true;
@@ -145,7 +152,7 @@ class CoordinatorCore {
     this.seen(role);
     if (msg.sessionId !== this.sessionId) {
       this.log('stale event ignored', { role, kind: msg.kind, sessionId: msg.sessionId });
-      this.send(role, { type: P.S2C.RESET, sessionId: this.sessionId });
+      this.send(role, { type: P.S2C.RESET, welcomeAt: this.welcomeAt, sessionId: this.sessionId });
       return { accepted: false, reason: 'stale-session' };
     }
     if (msg.eventId) {
@@ -253,6 +260,7 @@ class CoordinatorCore {
 
   reset(reason) {
     this.sessionId += 1;
+    this.welcomeAt = this.now() + 1500;
     this.phase = P.PHASES.COLLECTING;
     this.finale = null;
     for (const r of P.ROLES) {
@@ -263,7 +271,7 @@ class CoordinatorCore {
     this.processed.clear();
     this.processedOrder = [];
     this.log('reset', { reason, sessionId: this.sessionId });
-    this.broadcast({ type: P.S2C.RESET, sessionId: this.sessionId });
+    this.broadcast({ type: P.S2C.RESET, welcomeAt: this.welcomeAt, sessionId: this.sessionId });
     this.changed();
   }
 

@@ -46,7 +46,7 @@
         '<tr><td>인식 엔진</td><td>' + esc(st.recognizer || '-') + '</td></tr>' +
         '<tr><td>최근 매칭</td><td>' + (st.lastMatch ? 'good ' + st.lastMatch.good + ' / inliers ' + st.lastMatch.inliers + (st.lastMatch.ok ? ' <span class="ok">OK</span>' : '') + ' · ' + st.lastMatch.ms + 'ms · streak ' + st.streak : '-') + '</td></tr>' +
         '<tr><td>시계 오프셋 / RTT</td><td>' + (st.clockOffsetMs != null ? st.clockOffsetMs + 'ms / ' + st.rttMs + 'ms' : '-') + '</td></tr>' +
-        '<tr><td>재생</td><td>' + esc(pb.kind || '-') + (pb.placeholder ? ' <span class="warn">PLACEHOLDER</span>' : '') +
+        '<tr><td>재생</td><td>' + esc(pb.kind || '-') + (pb.placeholder ? ' <span class="warn">대체 화면</span>' : '') +
           (pb.drift != null ? '<br>드리프트 ' + (pb.drift * 1000).toFixed(0) + 'ms · rate ' + pb.rate : '') + '</td></tr>' +
         '<tr><td>누락 미디어</td><td class="' + ((st.missingMedia || []).length ? 'warn' : '') + '">' + esc((st.missingMedia || []).join(', ') || '없음') + '</td></tr>' +
         '<tr><td>오류</td><td>' + esc((st.errors || []).join(' | ') || '-') + '</td></tr>' +

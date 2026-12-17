@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>미디어랩 관리자 (Admin)</title>
+  <title>미디어랩 관리자</title>
   <style>
     body { font-family: "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; background: #111; color: #eee; margin: 0; padding: 20px; }
     h1 { font-size: 20px; margin: 0 0 12px; }
@@ -24,7 +24,7 @@
   </style>
 </head>
 <body>
-  <h1>태안여고 미디어랩 — 관리자</h1>
+  <h1>전시 관리자</h1>
   <div class="bar">
     <span class="pill" id="conn">연결 중…</span>
     <span class="pill">세션 <b id="session">-</b></span>
@@ -32,8 +32,8 @@
     <span class="pill" id="finaleInfo"></span>
   </div>
   <div class="bar">
-    <button class="danger" id="btnReset">전체 리셋 (Reset)</button>
-    <button class="primary" id="btnForce">피날레 강제 시작 (Force finale)</button>
+    <button class="danger" id="btnReset">전체 초기화</button>
+    <button class="primary" id="btnForce">전체 영상 강제 시작</button>
     <button data-trigger="left">왼쪽 테스트 인식</button>
     <button data-trigger="center">가운데 테스트 인식</button>
     <button data-trigger="right">오른쪽 테스트 인식</button>
@@ -41,6 +41,7 @@
     <button id="btnReload">스테이션 브라우저 새로고침</button>
   </div>
   <div class="grid" id="stations"></div>
+  <p>콘텐츠 교체는 각 아이맥에서 <a style="color:#ffe091" href="http://localhost:8081/station/manage.html">로컬 콘텐츠 관리</a>를 엽니다.</p>
   <h3>로그</h3>
   <pre id="log"></pre>
   <script src="/shared/protocol.js"></script>

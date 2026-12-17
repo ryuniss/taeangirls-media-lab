@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>태안여고 미디어랩 — 스테이션</title>
+  <title>그림을 보여줄래?</title>
   <link rel="stylesheet" href="/station/station.css">
   <script type="importmap">
     { "imports": { "three": "/vendor/three/build/three.module.js", "three/addons/": "/vendor/three/examples/jsm/" } }
@@ -12,20 +12,21 @@
 <body>
   <div id="stage">
     <video id="animVideo" class="layer" muted playsinline preload="auto"></video>
+    <video id="returnVideo" class="layer" style="opacity:0;z-index:2;transition:opacity .16s ease" muted playsinline preload="auto"></video>
+    <video id="inspectVideo" class="layer" style="opacity:0;z-index:1;transition:opacity .18s ease" muted playsinline preload="auto"></video>
     <div id="glbLayer" class="layer hidden"></div>
     <video id="mainVideo" class="layer hidden" playsinline preload="auto"></video>
     <canvas id="placeholder" class="layer hidden" width="1920" height="1080"></canvas>
   </div>
 
-  <div id="instruction" class="instruction"></div>
+  <div id="instruction" class="instruction" aria-live="polite"></div>
   <div id="confidence" class="confidence hidden"><div id="confidenceBar"></div></div>
   <div id="notice" class="notice hidden"></div>
-  <div id="offline" class="offline hidden">● 연결 끊김 — 다시 연결 중</div>
+  <div id="offline" class="offline hidden">친구들을 다시 부르고 있어. 잠깐만!</div>
 
   <div id="startOverlay" class="overlay hidden">
     <div>
-      <p class="big">화면을 한 번 눌러 주세요</p>
-      <p class="small">브라우저 정책 때문에 소리 재생을 위해 한 번의 클릭이 필요합니다.<br>(Click once to allow sound playback)</p>
+      <p class="big">내 목소리가 들리게 화면을 한 번 톡 눌러 줄래?</p>
     </div>
   </div>
 
@@ -47,6 +48,10 @@
   <script src="/shared/stationMachine.js"></script>
   <script src="/shared/recognizerCore.js"></script>
   <script src="/station/media.js"></script>
+  <script src="/shared/attract.js"></script>
+  <script src="/station/dialogue.js"></script>
+  <script src="/shared/handoff.js"></script>
+  <script src="/station/inspect.js"></script>
   <script src="/station/station.js"></script>
 </body>
 </html>

@@ -55,6 +55,7 @@ function startStationServer(options = {}) {
 
   const server = http.createServer((req, res) => {
     const url = req.url.split('?')[0];
+    if (url === '/api/replace') return require('./replace')(req, res, mediaRoot, mediaPaths(cfg.stations[role]));
     if (url === '/') {
       res.writeHead(302, { Location: '/station/index.html' + (req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '') });
       res.end();

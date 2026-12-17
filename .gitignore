@@ -16,3 +16,8 @@ media/**/*.jpeg
 media/**/*.png
 media/**/*.webm
 !media/**/PLACEHOLDER_*.png
+
+._*
+
+backups/
+*.part

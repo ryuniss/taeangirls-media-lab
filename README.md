@@ -1,9 +1,17 @@
 # Taean Girls' Media Lab — 3-iMac exhibition (태안여고 미디어랩)
 
-Local-first, offline exhibition app for three networked iMacs (left / center / right).
-Each station recognizes a printed artwork with its own camera (OpenCV.js, in-browser, frames never leave the
-machine), plays its state animations and an individual video, and when all three have finished, the three
-1920×1080 finale segments of a 5760×1080 master start together on a shared clock.
+## 전시 리허설 다운로드
+
+[실행 패키지와 Blender 원본 받기](https://github.com/ryuniss/taeangirls-media-lab/releases/tag/v0.2.0-rehearsal) · [설치 및 사용 안내](REHEARSAL.md)
+
+| 파일 | 용도 |
+| --- | --- |
+| exhibition_offline.zip | 실행 프로그램, 재생용 영상, 테스트 카드, 얼굴 감지 모델, 실행 모듈 |
+| delivery.zip | Blender 원본 12개, Full HD 영상 24개, 동작 미리보기 |
+
+전시 체험은 **exhibition_offline.zip**을 풀고 exhibition 폴더에서 `npm run dev`를 실행하세요. Node.js 22 이상과 Chrome이 필요합니다. GitHub의 Code 메뉴에서 받은 소스에는 영상이 빠져 있습니다. 소스로 개발하려면 실행 패키지의 media 폴더를 프로젝트에 복사하세요.
+
+기본 설정은 얼굴 감지입니다. 카드로 테스트하려면 `http://localhost:8081/?mode=card`를 여세요. 카메라 화면은 기기 안에서 처리하며 저장하거나 전송하지 않습니다. 세 화면의 개별 재생이 끝나면 전체 영상을 동시에 재생하고 초기화합니다. 현재 개별 영상과 전체 영상은 리허설용입니다.
 
 **설치 당일 단계별 체크리스트 (한국어): [`docs/SETUP_KO.md`](docs/SETUP_KO.md)** ·
 상세 설치·실행 안내 (한국어): [`docs/INSTALL_macOS.md`](docs/INSTALL_macOS.md) ·
@@ -65,4 +73,4 @@ proportional `playbackRate` nudge clamped to ±5 %; ≥ 500 ms → seek.
 
 ## Privacy / assets
 - No camera frame is uploaded or stored; no API calls at runtime; no credentials in the repo.
-- No student assets are included. `media/*/reference/PLACEHOLDER_reference.png` are synthetic, labeled test patterns.
+- `media/*/reference/PLACEHOLDER_reference.png` are synthetic, labeled test patterns.

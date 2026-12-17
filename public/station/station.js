@@ -10,19 +10,15 @@
   var $ = function (id) { return document.getElementById(id); };
   var params = new URLSearchParams(location.search);
 
-  var TEXT = {
-    idle: '그림을 카메라 앞에 보여 주세요',
-    greeting: '안녕하세요! 그림을 카메라에 비춰 주세요',
-    detecting: '인식 중이에요… 그림을 잠시 멈춰 주세요',
-    recognized: '인식되었어요!',
-    individual: '',
-    waiting: '다른 친구들을 기다리고 있어요',
-    finale_loading: '곧 함께하는 영상이 시작됩니다',
-    finale_ready: '곧 함께하는 영상이 시작됩니다',
-    finale_playing: '',
-    finale_done: ''
-  };
-
+  var welcomeAt = null;
+  var ensemble = false;
+  var playedSlot = -1;
+  var scheduledCue = null;
+  var inspection = null;
+  var inspectionCue = null;
+  var detectUntil = 0;
+  var discardThrough = 0;
+  var available = new Set();
   var cfg = null; var role = null; var media = null;
   var clock = new MLClock.ClockSync(8);
   var ctx = M.initialContext();
@@ -60,8 +56,23 @@
 
   // ------------------------------------------------------------ state machine
   function dispatch(event) {
+    if (inspection && inspection.active) {
+      if (event.type === E.RECOGNIZED || event.type === E.TRIGGER) {
+        var acceptedAt = performance.now();
+        if (expireDetection(acceptedAt)) return;
+        inspection.confirm(acceptedAt);
+      }
+      if (event.type === E.CANDIDATE_LOST) { inspection.lost(); return; }
+      if (event.type === E.CANDIDATE) { inspection.found(); return; }
+      if (event.type === E.TRIGGER && ctx.state === S.RECOGNIZED) return;
+      if ([E.RESET,E.FINALE_PREPARE].includes(event.type)) {
+        inspection.clear();
+        inspectionCue = null;
+      }
+    }
     var r = M.transition(ctx, event);
     ctx = r.ctx;
+    if (r.changed) detectUntil = ctx.state === S.DETECTING ? window.inspectionDeadline() : 0;
     r.effects.forEach(runEffect);
     if (r.changed) { updateInstruction(); persist(); sendStatus(); }
   }
@@ -69,6 +80,16 @@
   function runEffect(fx) {
     switch (fx.type) {
       case 'play_animation':
+        scheduledCue = null;
+        if (inspection && fx.name === 'detecting') {
+          media.prepareIndividual();
+          inspection.begin(media.animVideo, (media.playback.kind || '').split(':')[1], detectUntil);
+          inspectionCue = 'detecting';
+          break;
+        }
+        if (inspection && inspection.active && fx.name === 'recognized') {
+          break;
+        }
         media.playAnimation(fx.name, function () {
           if (fx.name === 'greeting') dispatch({ type: E.GREETING_DONE });
           else if (fx.name === 'recognized') dispatch({ type: E.RECOGNIZED_ANIM_DONE });
@@ -102,8 +123,66 @@
   }
 
   function updateInstruction() {
-    $('instruction').textContent = TEXT[ctx.state] || '';
-    $('confidence').classList.toggle('hidden', ctx.state !== S.DETECTING);
+    window.showDialogue(role, ctx.state, media.playback.kind, media.animVideo.currentTime || 0, inspectionCue || (ctx.state === S.IDLE ? scheduledCue : null));
+  }
+
+  // Scanning owns the state machine; the attract sequence only owns idle media.
+  // Expire only this attempt. Do not reset the coordinator or the other screens.
+  function expireDetection(now) {
+    if (ctx.state !== S.DETECTING || now < detectUntil) return false;
+    stopScanning();
+    if (inspection && inspection.active) return true;
+    return finishExpiry();
+  }
+
+  function finishExpiry() {
+    if (inspection) inspection.clear();
+    inspectionCue = null;
+    discardThrough = frameSeq;
+    lastResult = null;
+    $('confidenceBar').style.width = '0%';
+    startScanning();
+    dispatch({type:E.CANDIDATE_LOST});
+    return true;
+  }
+
+  function tick() {
+    var now = performance.now();
+    if (expireDetection(now) && !(inspection && inspection.active)) return;
+    if (inspection && inspection.active) {
+      var status = inspection.step(now);
+      if (status === 'timeout') return finishExpiry();
+      if (status === 'done' || status === 'fallback') {
+        inspection.clear();
+        inspectionCue = null;
+        if (status === 'fallback') {
+          inspection = null;
+          runEffect({type:'play_animation',name:ctx.state});
+        } else dispatch({type:E.RECOGNIZED_ANIM_DONE});
+      } else inspectionCue = status;
+    }
+    if (ensemble && welcomeAt != null && clock.estimate && ctx.state === S.IDLE && !replaced) {
+      var elapsed = clock.serverNow() - welcomeAt;
+      if (elapsed >= 0) {
+        var slot = window.attractScore(welcomeAt, elapsed, role, !!inspection);
+        var name = available.has(slot.name) ? slot.name : 'idle';
+        if (slot.id !== playedSlot && (slot.time < 0.8 || (slot.id === 0 && slot.time < 3))) {
+          playedSlot = slot.id;
+          scheduledCue = slot.cue;
+          media.playAnimation(name);
+        }
+        var video = media.animVideo;
+        if (slot.id === playedSlot && media.playback.kind === 'animation:' + name) {
+          if (media.playback.placeholder && name !== 'idle') {
+            available.delete(name);
+            media.playAnimation('idle');
+          } else if (video.readyState >= 2 && !video.seeking && Math.abs(video.currentTime - slot.time) > 0.16) {
+            video.currentTime = slot.time;
+          }
+        }
+      }
+    }
+    updateInstruction();
   }
 
   // ---------------------------------------------------------------- network
@@ -167,8 +246,12 @@
   function handleMessage(msg) {
     switch (msg.type) {
       case P.S2C.PONG: clock.addPong(msg.t0, msg.serverTime, clock.now()); break;
-      case P.S2C.WELCOME: break;
+      case P.S2C.WELCOME:
+        if (msg.welcomeAt !== welcomeAt) playedSlot = -1;
+        welcomeAt = msg.welcomeAt;
+        break;
       case P.S2C.RESET:
+        welcomeAt = msg.welcomeAt; playedSlot = -1;
         sessionId = msg.sessionId; outbox = [];
         dispatch({ type: E.RESET });
         break;
@@ -183,12 +266,21 @@
         break;
       case P.S2C.REPLACED:
         replaced = true;
-        notice('이 스테이션 역할(' + role + ')을 다른 창이 사용 중입니다. 이 창은 비활성화되었습니다.');
+        notice('나를 만나려면 옆 화면을 봐 줄래?');
         stopScanning(); media.stopAll();
         break;
       case 'reload': location.reload(); break;
       default: break;
     }
+  }
+
+  function currentPlayback() {
+    if (inspection && inspection.active) {
+      var returning = inspectionCue === 'returning';
+      var v = $(returning ? 'returnVideo' : 'inspectVideo');
+      return {kind: returning ? 'animation:return' : 'animation:inspect', time:v.currentTime, paused:v.paused, ready:v.readyState, rate:v.playbackRate};
+    }
+    return media && media.playback;
   }
 
   function sendStatus() {
@@ -200,7 +292,7 @@
       streak: tracker ? tracker.streak : 0,
       clockOffsetMs: clock.estimate ? Math.round(clock.offset()) : null,
       rttMs: clock.estimate ? Math.round(clock.estimate.rtt) : null,
-      playback: media ? media.playback : null,
+      playback: currentPlayback(),
       missingMedia: media ? Object.keys(media.missing) : [],
       errors: errors.slice(-5),
       userAgent: navigator.userAgent
@@ -211,7 +303,7 @@
   function startCamera() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       camera.state = 'error'; camera.error = 'getUserMedia 미지원 (localhost로 접속했는지 확인)';
-      notice('카메라를 사용할 수 없습니다 — 테스트 트리거(T)는 사용 가능합니다');
+      notice('카메라가 잠들었어. 선생님을 불러 줄래?');
       return;
     }
     camera.state = 'starting';
@@ -219,10 +311,10 @@
     if (cfg.station.cameraDeviceId) vc.deviceId = { exact: cfg.station.cameraDeviceId };
     navigator.mediaDevices.getUserMedia({ video: vc, audio: false }).then(function (stream) {
       camera.stream = stream; camera.state = 'on'; camera.error = null;
-      notice(null);
+      if (!replaced && !/^(error|no-references)/.test(workerState)) notice(null);
       var pv = $('cameraPreview'); pv.srcObject = stream; pv.play().catch(function () {});
       stream.getVideoTracks().forEach(function (t) {
-        t.onended = function () { camera.state = 'error'; camera.error = 'camera disconnected'; logError('카메라 연결 끊김'); retryCamera(); };
+        t.onended = function () { camera.state = 'error'; camera.error = 'camera disconnected'; notice('잠깐만, 카메라를 다시 켜 볼게!'); logError('카메라 연결 끊김'); retryCamera(); };
       });
     }).catch(function (err) {
       camera.state = 'error';
@@ -232,7 +324,7 @@
         : name === 'NotFoundError' || name === 'OverconstrainedError' ? '카메라를 찾을 수 없습니다'
         : name === 'NotReadableError' ? '카메라를 다른 프로그램이 사용 중입니다'
         : '카메라 오류: ' + camera.error;
-      notice(text + ' — 5초 후 다시 시도합니다. (테스트 트리거 T 사용 가능)');
+      notice('지금은 그림이 안 보여. 선생님을 불러 줄래?');
       logError('camera: ' + camera.error);
       retryCamera();
     });
@@ -266,10 +358,14 @@
       var m = ev.data;
       if (m.type === 'cv_ready') workerState = 'opencv-ready';
       else if (m.type === 'refs_ready') { workerState = 'ready (' + m.refs.length + ' refs)'; }
-      else if (m.type === 'error') { workerState = 'error'; logError(m.error); notice('인식 엔진 오류 — 테스트 트리거(T)는 사용 가능합니다'); }
+      else if (m.type === 'error') { workerState = 'error'; logError(m.error); notice('나랑 같이 선생님을 불러 볼까?'); }
       else if (m.type === 'result') onResult(m);
     };
     worker.onerror = function (e) { workerState = 'error'; logError('worker: ' + (e.message || 'unknown')); };
+    if (rc.mode === 'face') {
+      worker.postMessage({type:'init', options:rc, refs:[]});
+      return;
+    }
     var refs = cfg.station.referenceImages || [];
     Promise.all(refs.map(function (p, i) {
       return loadImageData('/' + p.replace(/^\/+/, ''), rc.referenceMaxSize || 480)
@@ -277,7 +373,7 @@
         .catch(function (e) { logError(e.message); return null; });
     })).then(function (list) {
       list = list.filter(Boolean);
-      if (!list.length) { workerState = 'no-references'; notice('기준 이미지가 없습니다 — config/exhibition.json 확인 (테스트 트리거 T 사용 가능)'); }
+      if (!list.length) { workerState = 'no-references'; notice('내 그림을 못 찾겠어. 선생님을 불러 줄래?'); }
       worker.postMessage({ type: 'init', options: rc, refs: list });
     });
   }
@@ -319,7 +415,7 @@
     if (prevSmall) {
       var sum = 0; for (var k = 0; k < small.length; k++) sum += Math.abs(small[k] - prevSmall[k]);
       var cooldown = (cfg.recognition.greetingCooldownMs || 20000);
-      if (sum / small.length > (cfg.recognition.motionThreshold || 0.04) && ctx.state === S.IDLE && Date.now() - lastGreetingAt > cooldown) {
+      if (!ensemble && sum / small.length > (cfg.recognition.motionThreshold || 0.04) && ctx.state === S.IDLE && Date.now() - lastGreetingAt > cooldown) {
         lastGreetingAt = Date.now();
         dispatch({ type: E.MOTION });
       }
@@ -329,14 +425,17 @@
 
   function onResult(m) {
     inFlight = false;
+    if (m.seq <= discardThrough || expireDetection(performance.now())) return;
     if (m.error) { logError('recognizer: ' + m.error); return; }
     if (m.skipped || !scanning || !M.isScanning(ctx.state)) return;
     lastResult = m.best; lastMs = m.ms;
     var u = tracker.update(m.best);
     $('confidenceBar').style.width = Math.round(u.confidence * 100) + '%';
-    if (u.event === 'candidate') dispatch({ type: E.CANDIDATE });
+    if (inspection && inspection.active && m.best && m.best.ok) inspection.found();
+    if (u.event === 'recognized') dispatch({type:E.RECOGNIZED});
+    else if (u.event === 'candidate' && m.best && m.best.ok) dispatch({ type: E.CANDIDATE });
+    else if (u.streak === 1 && ctx.state !== S.DETECTING) dispatch({type:E.CANDIDATE});
     else if (u.event === 'lost') dispatch({ type: E.CANDIDATE_LOST });
-    else if (u.event === 'recognized') dispatch({ type: E.RECOGNIZED });
   }
 
   // ------------------------------------------------------------------ debug
@@ -389,7 +488,7 @@
   // Read-only snapshot for automated browser smoke tests / console debugging.
   window.MLStationDebug = function () {
     return { role: role, state: ctx.state, sessionId: sessionId, connected: wsConnected, camera: camera.state,
-      cameraError: camera.error, recognizer: workerState, playback: media && media.playback,
+      cameraError: camera.error, recognizer: workerState, playback: currentPlayback(),
       clockOffset: clock.estimate ? clock.offset() : null, errors: errors.slice(),
       missing: media ? Object.keys(media.missing) : [] };
   };
@@ -397,6 +496,8 @@
   // ------------------------------------------------------------------- boot
   fetch('/config.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (c) {
     cfg = c;
+    if (['face','card'].includes(params.get('mode'))) cfg.recognition.mode=params.get('mode');
+    window.faceMode = cfg.recognition.mode === 'face';
     role = P.isRole(params.get('role')) ? params.get('role') : c.role;
     if (role !== c.role) cfg.station = c.stations[role];
     document.title = '미디어랩 — ' + (cfg.station.label || role);
@@ -405,6 +506,17 @@
       onError: logError,
       onAutoplayBlocked: function () { $('startOverlay').classList.remove('hidden'); }
     });
+    fetch('/api/media-check?role=' + role).then(function (r) { return r.json(); }).then(function (report) {
+      report.media.forEach(function (item) {
+        if (item.exists && item.kind.startsWith('animation:')) available.add(item.kind.slice(10));
+      });
+      if (available.has('inspect')) {
+        inspection = createInspection({role:role, video:$('inspectVideo'),src:media.src(cfg.station.animations.inspect.src),
+          returnVideo:$('returnVideo'), returnSrc:cfg.station.animations.return && media.src(cfg.station.animations.return.src), onError:logError});
+      }
+      ensemble = available.has('together') || !!inspection;
+    }).catch(function (e) { logError(e.message); });
+    setInterval(tick, 50);
     bindUi();
     if (params.get('debug') === '1') toggleDebug();
     // Sessions restored from sessionStorage resume in the right visual state.
@@ -421,6 +533,6 @@
     setInterval(renderDebug, 300);
   }).catch(function (e) {
     document.body.style.cursor = 'default';
-    $('instruction').textContent = '설정을 불러오지 못했습니다: ' + e.message;
+    logError(e.message); notice('아직 준비 중이야. 선생님을 불러 줄래?');
   });
 })();

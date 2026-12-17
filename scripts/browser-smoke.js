@@ -65,7 +65,7 @@ class Page {
 async function main() {
   const chrome = findChrome();
   if (!chrome) { console.log('SKIP: Chrome not found'); return; }
-  const cfg = deepMerge(loadConfig(), { finale: { durationSec: 4 } });
+  const cfg = deepMerge(loadConfig(), { recognition: { mode: 'card' }, finale: { durationSec: 4 } });
   for (const r of ROLES) cfg.stations[r].individualVideo.placeholderDurationSec = 2;
 
   const coord = await startCoordinator({ config: cfg, port: 0, host: '127.0.0.1', quiet: true, coordinator: { startLeadMs: 1500 } });
@@ -123,7 +123,7 @@ async function main() {
     await new Promise((r) => admin.on('open', r));
     admin.send(JSON.stringify({ type: 'admin_hello' }));
     // LEFT must be recognized by the real camera -> OpenCV path; others must NOT (false positive check).
-    const camEnd = Date.now() + 20000; let cs;
+    const camEnd = Date.now() + 45000; let cs;
     while (Date.now() < camEnd) { cs = await snap(); if (cs.left.state !== 'idle' && cs.left.state !== 'greeting' && cs.left.state !== 'detecting') break; await sleep(250); }
     if (['recognized', 'individual', 'waiting'].includes(cs.left.state)) console.log('LEFT recognized via camera + OpenCV.js:', cs.left.state);
     else fail('left not recognized via camera: ' + JSON.stringify(cs.left));
@@ -132,16 +132,16 @@ async function main() {
     for (const r of ['center', 'right']) admin.send(JSON.stringify({ type: 'admin_trigger', role: r }));
 
     await waitAll((x) => ['recognized', 'individual', 'waiting', 'finale_loading', 'finale_ready', 'finale_playing'].includes(x.state), 5000, 'triggered');
-    console.log('triggered; waiting for individual videos (placeholder 2s) ...');
+    console.log('triggered; waiting for individual videos (local clips or fallback) ...');
     const sessionBefore = coord.core.sessionId;
-    s = await waitAll((x) => x.state === 'finale_playing', 20000, 'finale playing');
+    s = await waitAll((x) => x.state === 'finale_playing', 65000, 'finale playing');
     console.log('finale scheduled/playing. coordinator phase:', coord.core.phase, 'startAt', coord.core.finale && coord.core.finale.startAt);
     await sleep(2500);
     // Compare elapsed finale clocks across browsers (placeholder finale is clock-driven).
     const el = {};
     for (const r of ROLES) el[r] = await pages[r].eval('(function(){var d=MLStationDebug();return d.playback && d.playback.startAt ? (Date.now() + d.clockOffset - d.playback.startAt) : null})()');
     console.log('elapsed ms at same instant (sequential sampling):', JSON.stringify(el));
-    await waitAll((x, r) => x.sessionId === sessionBefore + 1 && (r === 'left' ? !/^finale/.test(x.state) : x.state === 'idle'), 15000, 'reset after finale');
+    await waitAll((x, r) => x.sessionId === sessionBefore + 1 && (r === 'left' ? !/^finale/.test(x.state) : ['idle','greeting','detecting'].includes(x.state)), 35000, 'reset after finale');
     console.log('reset to idle, new session', sessionBefore + 1);
     for (const r of ROLES) {
       const errs = pages[r].logs.filter((l) => /EXCEPTION/.test(l));

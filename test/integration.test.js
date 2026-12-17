@@ -170,3 +170,30 @@ test('station server: config, media check, range requests, traversal protection'
     assert.strictEqual((await get(s.port, '/shared/stationMachine.js')).status, 200);
   } finally { await s.close(); }
 });
+
+test('local replacement protects original, rejects foreign origin and invalid formats',async t=>{
+  const fs = require('fs'), path = require('path');
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(),'station-media-'));
+  const mediaDir = path.join(dir,'media');
+  const file = path.join(mediaDir,'left','individual.mp4');
+  fs.mkdirSync(path.dirname(file),{recursive:true});
+  fs.writeFileSync(file,'old');
+  const station = await startStationServer({role:'left',port:0,mediaDir,quiet:true});
+  t.after(async()=>{await station.close();fs.rmSync(dir,{recursive:true,force:true});});
+  const local = 'http://127.0.0.1:'+station.port;
+  const put = (data,origin=local,kind='individual') => new Promise((resolve,reject)=>{
+    const req=http.request(local+'/api/replace?kind='+kind,{method:'PUT',headers:{origin,'X-Local-Media':'replace','Content-Length':data.length}},res=>{
+      res.resume();res.on('end',()=>resolve(res.statusCode));
+    });
+    req.on('error',reject);req.end(data);
+  });
+  const data=Buffer.alloc(32);data.write('ftyp',4);
+  assert.strictEqual(await put(data,'https://invalid.example'),403);
+  assert.strictEqual(await put(data,local,'unknown'),400);
+  assert.strictEqual(await put(Buffer.alloc(32)),400);
+  assert.strictEqual(fs.readFileSync(file,'utf8'),'old');
+  assert.strictEqual(await put(data),204);
+  assert.deepStrictEqual(fs.readFileSync(file),data);
+  const backup=path.join(dir,'backups');
+  assert.strictEqual(fs.readFileSync(path.join(backup,fs.readdirSync(backup)[0],'media/left/individual.mp4'),'utf8'),'old');
+});

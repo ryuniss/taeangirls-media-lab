@@ -25,7 +25,8 @@
     "requiredConsecutiveFrames": 4,
     "motionThreshold": 0.04,
     "greetingHoldMs": 6000,
-    "greetingCooldownMs": 20000
+    "greetingCooldownMs": 20000,
+    "mode": "face"
   },
   "sync": {
     "pingIntervalMs": 2000,
@@ -76,6 +77,21 @@
           "type": "video",
           "src": "media/left/anim/waiting.mp4",
           "loop": true
+        },
+        "together": {
+          "type": "video",
+          "src": "media/left/anim/together.mp4",
+          "loop": false
+        },
+        "inspect": {
+          "type": "video",
+          "src": "media/left/anim/inspect.mp4",
+          "loop": false
+        },
+        "return": {
+          "type": "video",
+          "src": "media/left/anim/return.mp4",
+          "loop": false
         }
       }
     },
@@ -114,6 +130,21 @@
           "type": "video",
           "src": "media/center/anim/waiting.mp4",
           "loop": true
+        },
+        "together": {
+          "type": "video",
+          "src": "media/center/anim/together.mp4",
+          "loop": false
+        },
+        "inspect": {
+          "type": "video",
+          "src": "media/center/anim/inspect.mp4",
+          "loop": false
+        },
+        "return": {
+          "type": "video",
+          "src": "media/center/anim/return.mp4",
+          "loop": false
         }
       }
     },
@@ -152,6 +183,21 @@
           "type": "video",
           "src": "media/right/anim/waiting.mp4",
           "loop": true
+        },
+        "together": {
+          "type": "video",
+          "src": "media/right/anim/together.mp4",
+          "loop": false
+        },
+        "inspect": {
+          "type": "video",
+          "src": "media/right/anim/inspect.mp4",
+          "loop": false
+        },
+        "return": {
+          "type": "video",
+          "src": "media/right/anim/return.mp4",
+          "loop": false
         }
       }
     }

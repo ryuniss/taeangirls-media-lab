@@ -59,18 +59,12 @@
     var t0 = performance.now();
     function frame() {
       var t = (performance.now() - t0) / 1000;
-      c.fillStyle = 'hsl(' + hue + ',35%,14%)'; c.fillRect(0, 0, W, H);
-      c.strokeStyle = 'hsl(' + hue + ',60%,45%)'; c.lineWidth = 6;
-      var r = 120 + 40 * Math.sin(t * 2);
-      c.beginPath(); c.arc(W / 2, H / 2 - 60, r, 0, Math.PI * 2); c.stroke();
-      c.fillStyle = '#ffd400'; c.font = 'bold 64px sans-serif'; c.textAlign = 'center';
-      c.fillText('PLACEHOLDER', W / 2, 120);
-      c.fillStyle = '#fff'; c.font = '48px sans-serif';
-      c.fillText(title, W / 2, H - 260);
-      c.font = '36px monospace';
-      c.fillText(typeof subtitle === 'function' ? subtitle() : (subtitle || ''), W / 2, H - 190);
-      c.font = '28px sans-serif'; c.fillStyle = 'rgba(255,255,255,0.6)';
-      c.fillText('실제 학생 영상/애니메이션 파일로 교체하세요 (station: ' + self.role + ')', W / 2, H - 120);
+      c.fillStyle = {left:'#ffe5cf',center:'#ffe2eb',right:'#e0ebff'}[self.role];
+      c.fillRect(0,0,W,H);
+      if (!self.playback.kind.startsWith('animation:')) {
+        c.fillStyle = '#462842'; c.font = '86px Jua, "Apple SD Gothic Neo", sans-serif'; c.textAlign = 'center';
+        c.fillText(self.playback.kind === 'individual' ? '네 그림 속으로 가 볼까?' : '우리 다시 만나자!', W/2,H/2+10*Math.sin(t*2));
+      }
       self.placeholderRaf = requestAnimationFrame(frame);
     }
     if (this.placeholderRaf) cancelAnimationFrame(this.placeholderRaf);
@@ -173,6 +167,15 @@
     v.classList.remove('finale');
   };
 
+  // Decode the first frame under the existing character layer during approach.
+  MediaLayer.prototype.prepareIndividual = function () {
+    const spec = this.cfg.individualVideo;
+    if (!spec || !spec.src) return;
+    this.stopMain();
+    this.mainVideo.preload = 'auto';
+    this.mainVideo.src = this.src(spec.src);
+  };
+
   MediaLayer.prototype.playIndividual = function (onDone) {
     var self = this;
     var token = ++this.token;
@@ -198,7 +201,8 @@
     v.loop = false;
     v.onerror = function () { fallback(v.error); };
     v.onended = done;
-    v.src = this.src(spec.src);
+    if (v.error || v.getAttribute('src') !== this.src(spec.src)) v.src = this.src(spec.src);
+    else if (v.currentTime > 0) v.currentTime = 0;
     this.show('main');
     this.tryPlay(v, !spec.muted).then(function (ok) { if (!ok && token === self.token) fallback(new Error('play() failed')); });
     // Watchdog: if playback stalls for 15s, move on so the exhibition never hangs.
