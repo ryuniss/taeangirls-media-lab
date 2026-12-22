@@ -1,8 +1,16 @@
 # Taean Girls' Media Lab — 3-iMac exhibition (태안여고 미디어랩)
 
+## 카메라로 바로 체험하기
+
+[설치 없이 웹 시연 열기](https://ryuniss.github.io/taeangirls-media-lab/)
+
+친구를 고르고 카메라를 허용하세요. 캐릭터가 가까이 오면 얼굴을 2초 동안 보여 주세요. 별빛이 차오르면 테스트 영상이 재생됩니다. 얼굴 영상은 브라우저 안에서 처리하며 저장하거나 전송하지 않습니다. 한 기기용 웹 시연은 gh-pages 브랜치에 있습니다.
+
 ## 전시 리허설 다운로드
 
-[실행 패키지와 Blender 원본 받기](https://github.com/ryuniss/taeangirls-media-lab/releases/tag/v0.2.0-rehearsal) · [설치 및 사용 안내](REHEARSAL.md)
+[최신 실행 패키지 0.3 다운로드](https://github.com/ryuniss/taeangirls-media-lab/releases/download/v0.3.0-rehearsal/exhibition_offline.zip) · 얼굴 2초 감지, 별빛과 효과음 포함
+
+[이전 버전과 Blender 원본 받기](https://github.com/ryuniss/taeangirls-media-lab/releases/tag/v0.2.0-rehearsal) · [설치 및 사용 안내](REHEARSAL.md)
 
 | 파일 | 용도 |
 | --- | --- |
