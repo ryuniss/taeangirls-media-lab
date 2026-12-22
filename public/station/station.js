@@ -184,7 +184,7 @@
           media.playAnimation(name);
         }
         var video = media.animVideo;
-        if (slot.id === playedSlot && media.playback.kind === 'animation:' + name) {
+        if (slot.id === playedSlot && !media.switching && media.playback.kind === 'animation:' + name) {
           if (media.playback.placeholder && name !== 'idle') {
             available.delete(name);
             media.playAnimation('idle');

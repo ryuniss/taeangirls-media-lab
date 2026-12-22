@@ -11,7 +11,8 @@
 </head>
 <body>
   <div id="stage">
-    <video id="animVideo" class="layer" muted playsinline preload="auto"></video>
+    <video id="animVideo" class="layer anim" muted playsinline preload="auto"></video>
+    <video id="animVideoNext" class="layer anim" style="z-index:-1" muted playsinline preload="auto"></video>
     <video id="returnVideo" class="layer" style="opacity:0;z-index:2;transition:opacity .16s ease" muted playsinline preload="auto"></video>
     <video id="inspectVideo" class="layer" style="opacity:0;z-index:1;transition:opacity .18s ease" muted playsinline preload="auto"></video>
     <div id="glbLayer" class="layer hidden"></div>

@@ -4,6 +4,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #000;
 body.debug-on { cursor: default; }
 #stage { position: fixed; inset: 0; background: #000; }
 .layer { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+/* Two players take turns; the finished clip stays visible beneath the next one. */
+.layer.anim, #mainVideo { background: transparent; }
 #mainVideo.finale { object-fit: fill; } /* each segment is exactly 1920x1080; fill avoids letterbox mismatch */
 .hidden { display: none !important; }
 
