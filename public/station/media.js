@@ -16,7 +16,9 @@
     this.clock = opts.clock;
     this.onError = opts.onError || function () {};
     this.onAutoplayBlocked = opts.onAutoplayBlocked || function () {};
-    this.animVideo = document.getElementById('animVideo');
+    this.animVideo = document.getElementById('animVideo');   // the visible player
+    this.spareVideo = document.getElementById('animVideoNext');
+    this.switching = false;  // true until the requested clip has a decoded frame
     this.mainVideo = document.getElementById('mainVideo');
     this.canvas = document.getElementById('placeholder');
     this.glbLayer = document.getElementById('glbLayer');
@@ -36,6 +38,7 @@
 
   MediaLayer.prototype.show = function (which) {
     this.animVideo.classList.toggle('hidden', which !== 'anim');
+    this.spareVideo.classList.toggle('hidden', which !== 'anim');
     this.mainVideo.classList.toggle('hidden', which !== 'main');
     this.canvas.classList.toggle('hidden', which !== 'placeholder');
     this.glbLayer.classList.toggle('hidden', which !== 'glb');
@@ -106,6 +109,7 @@
     this.clearTimers();
     this.stopMain();
     var spec = (this.cfg.animations || {})[name];
+    this.switching = false;
     var done = function () { if (token === self.token && onDone) { var f = onDone; onDone = null; f(); } };
     this.playback = { kind: 'animation:' + name, drift: null, rate: 1, placeholder: false };
 
@@ -122,20 +126,38 @@
       });
       return;
     }
-    var v = this.animVideo;
-    v.onended = null; v.onerror = null;
+    // Load into the spare player. Whatever is on screen stays there until the
+    // new clip has a frame, so changing clips never exposes the black stage.
+    var old = this.animVideo;
+    var v = this.spareVideo;
+    old.onended = null; old.onerror = null;
+    this.switching = true;
     v.loop = !!spec.loop;
     v.muted = true;
     v.onerror = function () {
       if (token !== self.token) return;
+      self.switching = false;
       self.reportMissing(spec.src, v.error);
       self.animPlaceholder(name, spec, done, token);
     };
     v.onended = function () { if (!spec.loop) done(); };
     var url = this.src(spec.src);
     if (v.getAttribute('src') !== url) { v.src = url; } else { try { v.currentTime = 0; } catch (e) { /* ignore */ } }
-    this.show('anim');
-    this.tryPlay(v, false);
+    v.classList.remove('hidden');
+    var reveal = function () {
+      if (token !== self.token || !self.switching) return;
+      self.switching = false;
+      self.animVideo = v; self.spareVideo = old;
+      v.style.zIndex = 0; old.style.zIndex = -1;
+      self.show('anim');
+      old.pause();
+    };
+    this.tryPlay(v, false).then(function (ok) { if (!ok) reveal(); });
+    (function waitForFrame() {
+      if (token !== self.token || !self.switching) return;
+      if (v.readyState >= 2 && !v.seeking && v.currentTime > 0) reveal();
+      else requestAnimationFrame(waitForFrame);
+    })();
     // Safety: a non-looping clip that never ends (decode stall) still completes.
     if (!spec.loop) this.placeholderTimer = setTimeout(done, (spec.maxDurationSec || 20) * 1000);
   };
@@ -203,7 +225,13 @@
     v.onended = done;
     if (v.error || v.getAttribute('src') !== this.src(spec.src)) v.src = this.src(spec.src);
     else if (v.currentTime > 0) v.currentTime = 0;
-    this.show('main');
+    // Keep the character on screen until the film has a frame to show.
+    v.classList.remove('hidden');
+    (function waitForFrame() {
+      if (token !== self.token || self.playback.placeholder) return;
+      if (v.readyState >= 2 && !v.seeking && v.currentTime > 0) self.show('main');
+      else requestAnimationFrame(waitForFrame);
+    })();
     this.tryPlay(v, !spec.muted).then(function (ok) { if (!ok && token === self.token) fallback(new Error('play() failed')); });
     // Watchdog: if playback stalls for 15s, move on so the exhibition never hangs.
     var last = -1; var stalled = 0;
@@ -322,7 +350,8 @@
     this.token++;
     this.clearTimers();
     this.stopMain();
-    try { this.animVideo.pause(); } catch (e) { /* ignore */ }
+    this.switching = false;
+    try { this.animVideo.pause(); this.spareVideo.pause(); } catch (e) { /* ignore */ }
     this.show('none');
   };
 
