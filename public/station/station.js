@@ -16,6 +16,7 @@
   var scheduledCue = null;
   var sound;
   var lastFaceSeen=true, faceHold = window.createFaceHold(), faceMs = 0, capturedAt, frameTime;
+  var closer = window.createCloserPrompt();
   function clearHold() {
     faceHold.reset(); lastFaceSeen=true;
     faceMs=0;
@@ -133,7 +134,10 @@
   }
 
   function updateInstruction() {
-    window.showDialogue(role, ctx.state, media.playback.kind, media.animVideo.currentTime || 0, inspectionCue || (ctx.state === S.IDLE ? scheduledCue : null));
+    var cue = inspectionCue || (ctx.state === S.IDLE ? scheduledCue : null);
+    var waitingForFace = ctx.state === S.IDLE || cue === 'retryCard';
+    if (window.faceMode && waitingForFace && closer.active(performance.now())) cue = 'closer';
+    window.showDialogue(role, ctx.state, media.playback.kind, media.animVideo.currentTime || 0, cue);
   }
 
   // Scanning owns the state machine; the attract sequence only owns idle media.
@@ -456,6 +460,7 @@
     if (window.faceMode) {
       var now=performance.now();
       var seen=!!(m.best && m.best.ok && camera.state==='on' && now-capturedAt<=450);
+      if (seen) closer.clear(); else closer.sample(!!(m.best && m.best.far), now, ctx.state===S.DETECTING);
       if (ctx.state!==S.DETECTING) {
         if (seen) dispatch({type:E.CANDIDATE});
         return;
@@ -497,7 +502,7 @@
       'sound: ' + JSON.stringify(sound.status()),
       'camera: ' + camera.state + (camera.error ? ' (' + camera.error + ')' : ''),
       'recognizer: ' + workerState + (lastResult ? '  best=' + lastResult.id.split('/').pop() + ' good=' + lastResult.good + ' inl=' + lastResult.inliers + (lastResult.ok ? ' OK' : '') + ' ' + lastMs + 'ms' : ''),
-      window.faceMode ? '얼굴 연속 감지 '+faceMs+' / 2000 ms' : 'streak: ' + (tracker ? tracker.streak : 0) + '/' + cfg.recognition.requiredConsecutiveFrames,
+      window.faceMode ? '얼굴 연속 감지 '+faceMs+' / 2000 ms   추정 거리 '+(lastResult && lastResult.distanceCm ? lastResult.distanceCm+'cm' : '-')+' (기준 '+cfg.recognition.face.maxDistanceCm+'cm)' : 'streak: ' + (tracker ? tracker.streak : 0) + '/' + cfg.recognition.requiredConsecutiveFrames,
       'playback: ' + JSON.stringify(media.playback),
       'missing media: ' + Object.keys(media.missing).length,
       'errors:\n  ' + errors.slice(-5).join('\n  ')
@@ -546,6 +551,8 @@
   fetch('/config.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (c) {
     cfg = c;
     if (['face','card'].includes(params.get('mode'))) cfg.recognition.mode=params.get('mode');
+    cfg.recognition.face = Object.assign({ maxDistanceCm: 70, centerWidth: 0.5 }, cfg.recognition.face);
+    if (Number(params.get('distance')) > 0) cfg.recognition.face.maxDistanceCm = Number(params.get('distance'));
     window.faceMode = cfg.recognition.mode === 'face';
     role = P.isRole(params.get('role')) ? params.get('role') : c.role;
     if (role !== c.role) cfg.station = c.stations[role];

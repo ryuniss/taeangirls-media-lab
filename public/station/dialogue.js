@@ -60,6 +60,7 @@ window.createDialogue = function (stage) {
       hold:['하나 셀 동안','*얼음!'], retryCard:['*까꿍!', '다시/*나와 봐!']
     }
   };
+  for (const role of Object.keys(faceLines)) faceLines[role].closer = ['*조금 더', '가까이/*와 줘!'];
   let last, lastTime = 0, idlePass = 1;
   function cue(state, kind, t) {
     if (state.startsWith('finale_')) return ['finale_loading','finale_ready'].includes(state) ? 'ready' : '';
