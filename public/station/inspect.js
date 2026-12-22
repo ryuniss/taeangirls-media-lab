@@ -68,7 +68,7 @@ window.createInspection = function ({role, video, src, returnVideo:back, returnS
     if (s.shown && now-s.shown>220 && !s.previous.paused) s.previous.pause();
     // The approach only plays once. Frames 115–180 are a closed pose cycle.
     if (t>=2.9 && video.playbackRate!==1) video.playbackRate=1;
-    if (t>=3.8 || video.ended) s.close=true;
+    if (!s.close && (t>=3.8 || video.ended)) { s.close=true; s.closeAt=now; }
     if (s.close && s.confirmed) return 'done';
     if (s.close && video.ended && !video.seeking) {
       video.currentTime=3.8;
@@ -80,9 +80,28 @@ window.createInspection = function ({role, video, src, returnVideo:back, returnS
   return {
     begin, clear, step,
     previewReturn(){if(session && !session.confirmed) session.deadline=0;},
+    get closeAt(){return session?.closeAt;},
     get active(){return !!session;},
     found(){if(session)session.lostAt=null;},
     lost(){if(session)session.lostAt=performance.now();},
     confirm(now=performance.now()){if(session && now<session.deadline){session.confirmed=true;session.lostAt=null;}}
+  };
+};
+
+// Use capture timestamps, never worker completion times or a free-running timer.
+window.createFaceHold = function () {
+  let first, last;
+  function reset(){ first=last=undefined; }
+  return {
+    reset,
+    sample(ok, captured, eligibleAt, now) {
+      if (!ok || eligibleAt==null || captured<eligibleAt || now-captured>450) {
+        reset();
+        return 0;
+      }
+      if (last==null || captured-last>450 || captured<=last) first=captured;
+      last=captured;
+      return Math.min(2000,last-first);
+    }
   };
 };

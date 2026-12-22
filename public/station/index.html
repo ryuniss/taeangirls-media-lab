@@ -20,6 +20,9 @@
   </div>
 
   <div id="instruction" class="instruction" aria-live="polite"></div>
+  <div id="faceLight" aria-hidden="true">
+    <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+  </div>
   <div id="confidence" class="confidence hidden"><div id="confidenceBar"></div></div>
   <div id="notice" class="notice hidden"></div>
   <div id="offline" class="offline hidden">친구들을 다시 부르고 있어. 잠깐만!</div>
@@ -38,7 +41,7 @@
       <button id="btnSkip">영상 건너뛰기 (S)</button>
       <button id="btnFullscreen">전체화면 (F)</button>
     </div>
-    <p class="keys">D: 디버그 표시 · T: 테스트 인식 · S: 현재 영상 건너뛰기 · F: 전체화면</p>
+    <p class="keys">D: 디버그 표시 · T: 테스트 인식 · S: 현재 영상 건너뛰기 · F: 전체화면 · M: 효과음</p>
   </div>
 
   <canvas id="frameCanvas" class="hidden"></canvas>
@@ -52,6 +55,7 @@
   <script src="/station/dialogue.js"></script>
   <script src="/shared/handoff.js"></script>
   <script src="/station/inspect.js"></script>
+  <script src="/station/sound.js"></script>
   <script src="/station/station.js"></script>
 </body>
 </html>

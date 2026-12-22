@@ -14,6 +14,14 @@
   var ensemble = false;
   var playedSlot = -1;
   var scheduledCue = null;
+  var sound;
+  var lastFaceSeen=true, faceHold = window.createFaceHold(), faceMs = 0, capturedAt, frameTime;
+  function clearHold() {
+    faceHold.reset(); lastFaceSeen=true;
+    faceMs=0;
+    $('faceLight').classList.remove('visible');
+    $('confidenceBar').style.width='0%';
+  }
   var inspection = null;
   var inspectionCue = null;
   var detectUntil = 0;
@@ -72,6 +80,7 @@
     }
     var r = M.transition(ctx, event);
     ctx = r.ctx;
+    if (r.changed && window.faceMode && ctx.state !== S.RECOGNIZED) clearHold();
     if (r.changed) detectUntil = ctx.state === S.DETECTING ? window.inspectionDeadline() : 0;
     r.effects.forEach(runEffect);
     if (r.changed) { updateInstruction(); persist(); sendStatus(); }
@@ -100,6 +109,7 @@
         }
         break;
       case 'play_individual':
+        sound.success();
         media.playIndividual(function () { dispatch({ type: E.INDIVIDUAL_DONE }); });
         break;
       case 'send_event':
@@ -131,6 +141,7 @@
   function expireDetection(now) {
     if (ctx.state !== S.DETECTING || now < detectUntil) return false;
     stopScanning();
+    if (window.faceMode) clearHold();
     if (inspection && inspection.active) return true;
     return finishExpiry();
   }
@@ -148,6 +159,7 @@
 
   function tick() {
     var now = performance.now();
+    if (window.faceMode && (faceMs || $('faceLight').classList.contains('visible')) && ctx.state===S.DETECTING && (now-capturedAt>450 || camera.state!=='on')) clearHold();
     if (expireDetection(now) && !(inspection && inspection.active)) return;
     if (inspection && inspection.active) {
       var status = inspection.step(now);
@@ -183,6 +195,10 @@
       }
     }
     updateInstruction();
+    const pb = currentPlayback();
+    const soundName = (pb.kind || '').replace(/^animation:/,'');
+    const player = soundName==='return' ? $('returnVideo') : soundName==='inspect' ? $('inspectVideo') : media.animVideo;
+    sound.follow(pb.placeholder ? '' : soundName, player);
   }
 
   // ---------------------------------------------------------------- network
@@ -381,6 +397,7 @@
   function startScanning() {
     scanning = true;
     if (tracker) tracker.reset();
+    if (window.faceMode) { clearHold(); discardThrough=frameSeq; frameTime=undefined; }
     prevSmall = null;
     if (!scanTimer) scanTimer = setInterval(scanTick, cfg.recognition.intervalMs || 200);
   }
@@ -399,6 +416,12 @@
     var data = g.getImageData(0, 0, w, h);
     detectMotion(data);
     if (worker && !inFlight && workerState.indexOf('ready (') === 0) {
+      if (window.faceMode && (v.readyState<2 || v.paused || v.currentTime===frameTime)) {
+        clearHold();
+        return;
+      }
+      frameTime=v.currentTime;
+      capturedAt=performance.now();
       inFlight = true;
       worker.postMessage({ type: 'frame', seq: ++frameSeq, imageData: data }, [data.data.buffer]);
     }
@@ -426,9 +449,34 @@
   function onResult(m) {
     inFlight = false;
     if (m.seq <= discardThrough || expireDetection(performance.now())) return;
+    if (window.faceMode && (m.error || m.skipped)) clearHold();
     if (m.error) { logError('recognizer: ' + m.error); return; }
     if (m.skipped || !scanning || !M.isScanning(ctx.state)) return;
     lastResult = m.best; lastMs = m.ms;
+    if (window.faceMode) {
+      var now=performance.now();
+      var seen=!!(m.best && m.best.ok && camera.state==='on' && now-capturedAt<=450);
+      if (ctx.state!==S.DETECTING) {
+        if (seen) dispatch({type:E.CANDIDATE});
+        return;
+      }
+      var eligibleAt=inspection ? inspection.closeAt : detectUntil-60000;
+      faceMs=faceHold.sample(seen,capturedAt,eligibleAt,now);
+      $('confidenceBar').style.width=(faceMs/20)+'%';
+      const stars=$('faceLight');
+      if (faceMs===0 && stars.classList.contains('visible')) {
+        stars.classList.remove('visible');
+        void stars.offsetWidth;
+      }
+      stars.classList.toggle('visible',seen && eligibleAt!=null && capturedAt>=eligibleAt);
+      if (inspection && inspection.active) {
+        if (seen) inspection.found();
+        else if (lastFaceSeen) inspection.lost();
+      }
+      lastFaceSeen=seen;
+      if (faceMs===2000) dispatch({type:E.RECOGNIZED});
+      return;
+    }
     var u = tracker.update(m.best);
     $('confidenceBar').style.width = Math.round(u.confidence * 100) + '%';
     if (inspection && inspection.active && m.best && m.best.ok) inspection.found();
@@ -446,9 +494,10 @@
       'state: ' + ctx.state,
       'coordinator: ' + (wsConnected ? 'connected' : 'DISCONNECTED') + '  ' + coordinatorWsUrl(),
       'clock offset: ' + (clock.estimate ? Math.round(clock.offset()) + 'ms (rtt ' + Math.round(clock.estimate.rtt) + 'ms)' : '-'),
+      'sound: ' + JSON.stringify(sound.status()),
       'camera: ' + camera.state + (camera.error ? ' (' + camera.error + ')' : ''),
       'recognizer: ' + workerState + (lastResult ? '  best=' + lastResult.id.split('/').pop() + ' good=' + lastResult.good + ' inl=' + lastResult.inliers + (lastResult.ok ? ' OK' : '') + ' ' + lastMs + 'ms' : ''),
-      'streak: ' + (tracker ? tracker.streak : 0) + '/' + cfg.recognition.requiredConsecutiveFrames,
+      window.faceMode ? '얼굴 연속 감지 '+faceMs+' / 2000 ms' : 'streak: ' + (tracker ? tracker.streak : 0) + '/' + cfg.recognition.requiredConsecutiveFrames,
       'playback: ' + JSON.stringify(media.playback),
       'missing media: ' + Object.keys(media.missing).length,
       'errors:\n  ' + errors.slice(-5).join('\n  ')
@@ -488,7 +537,7 @@
   // Read-only snapshot for automated browser smoke tests / console debugging.
   window.MLStationDebug = function () {
     return { role: role, state: ctx.state, sessionId: sessionId, connected: wsConnected, camera: camera.state,
-      cameraError: camera.error, recognizer: workerState, playback: currentPlayback(),
+      faceMs:faceMs, sound: sound && sound.status(), cameraError: camera.error, recognizer: workerState, playback: currentPlayback(),
       clockOffset: clock.estimate ? clock.offset() : null, errors: errors.slice(),
       missing: media ? Object.keys(media.missing) : [] };
   };
@@ -500,7 +549,9 @@
     window.faceMode = cfg.recognition.mode === 'face';
     role = P.isRole(params.get('role')) ? params.get('role') : c.role;
     if (role !== c.role) cfg.station = c.stations[role];
+    $('faceLight').dataset.role=role;
     document.title = '미디어랩 — ' + (cfg.station.label || role);
+    sound = window.createCharacterSound(role);
     media = new MLMediaLayer({
       role: role, stationConfig: cfg.station, syncConfig: cfg.sync, finaleConfig: cfg.finale, clock: clock,
       onError: logError,

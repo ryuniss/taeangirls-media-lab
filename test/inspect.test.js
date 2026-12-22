@@ -113,3 +113,15 @@ test('walk back once after expiry, ignore late matches and wait for last frame',
   handler.clear();
   assert.equal(back.style.opacity,'0');
 });
+test('face hold ignores approach, resets on loss and requires two continuous seconds',()=>{
+  const page={window:{}};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../public/station/inspect.js'),'utf8'),page);
+  const hold=page.window.createFaceHold();
+  const sample=(t,ok=true)=>hold.sample(ok,t,4000,t+20);
+  for(let t=0;t<4000;t+=200) assert.equal(sample(t),0);
+  for(let t=4000;t<6000;t+=200) assert.equal(sample(t),t-4000);
+  assert.equal(sample(6000,false),0);
+  for(let t=6200;t<=8200;t+=200) assert.equal(sample(t),t-6200);
+  assert.equal(sample(9000),0);
+  assert.equal(hold.sample(true,9200,4000,9900),0);
+});
