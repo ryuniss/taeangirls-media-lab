@@ -8,7 +8,7 @@
 
 ## 전시 리허설 다운로드
 
-[최신 설치용 압축본 0.4 다운로드](https://github.com/ryuniss/taeangirls-media-lab/releases/download/v0.4.0-rehearsal/exhibition_offline.zip) · PC별 실행 파일, Node.js 포함, 인터넷 없이 실행
+[실행 패키지 0.3 다운로드](https://github.com/ryuniss/taeangirls-media-lab/releases/download/v0.3.0-rehearsal/exhibition_offline.zip) · 얼굴 2초 감지, 별빛과 효과음 포함 (PC별 실행 파일이 들어가기 전 버전)
 
 [이전 버전과 Blender 원본 받기](https://github.com/ryuniss/taeangirls-media-lab/releases/tag/v0.2.0-rehearsal) · [설치 및 사용 안내](REHEARSAL.md)
 
@@ -17,7 +17,7 @@
 | exhibition_offline.zip | 실행 프로그램, 재생용 영상, 테스트 카드, 얼굴 감지 모델, 실행 모듈 |
 | delivery.zip | Blender 원본 12개, Full HD 영상 24개, 동작 미리보기 |
 
-전시 설치는 **exhibition_offline.zip**을 풀고 `설치 방법.html`을 따라 하세요. Chrome이 필요합니다. 한 대에서 세 화면을 시험하려면 Node.js 22 이상을 설치하고 폴더에서 `npm run dev`를 실행하세요. GitHub의 Code 메뉴에서 받은 소스에는 영상이 빠져 있습니다. 소스로 개발하려면 실행 패키지의 media 폴더를 프로젝트에 복사하세요.
+전시장 iMac 3대에는 `scripts/build-package.sh`로 만든 설치용 압축본을 쓰고 `설치 방법.html`을 따라 하세요. 0.3 패키지를 한 대에서 체험하려면 압축을 풀고 exhibition 폴더에서 `npm run dev`를 실행하세요. Node.js 22 이상과 Chrome이 필요합니다. GitHub의 Code 메뉴에서 받은 소스에는 영상이 빠져 있습니다. 소스로 개발하려면 실행 패키지의 media 폴더를 프로젝트에 복사하세요.
 
 기본 설정은 얼굴 감지입니다. 카드로 테스트하려면 `http://localhost:8081/?mode=card`를 여세요. 카메라 화면은 기기 안에서 처리하며 저장하거나 전송하지 않습니다. 세 화면의 개별 재생이 끝나면 전체 영상을 동시에 재생하고 초기화합니다. 현재 개별 영상과 전체 영상은 리허설용입니다.
 
