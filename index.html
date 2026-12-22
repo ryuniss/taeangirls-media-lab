@@ -1,0 +1,33 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>나랑 눈 맞출래?</title><link rel="stylesheet" href="station.css">
+<style>
+body{cursor:default;background:#faf6f2;color:#443436;overflow:auto}
+main{min-height:100svh;display:grid;place-content:center;text-align:center;padding:24px;box-sizing:border-box}
+h1{font-size:clamp(32px,5vw,74px);font-weight:400;margin:0 0 10px;letter-spacing:-.045em}
+p{font-size:clamp(16px,1.7vw,23px);margin:0;word-break:keep-all}
+nav{display:flex;gap:1.5vw;margin:5vh auto 3vh}
+button{font:inherit;color:inherit;cursor:pointer;border:0;border-radius:22px;background:white;padding:0;overflow:hidden;transition:transform .2s;box-shadow:0 6px 24px #58322610}
+nav button{width:min(28vw,360px);font-size:clamp(18px,2vw,26px);padding-bottom:16px}
+button:hover{transform:translateY(-4px)}
+img{width:100%;display:block;margin-bottom:16px;aspect-ratio:1.24;object-fit:cover}
+small{font:14px/1.6 system-ui;color:#705f61;word-break:keep-all}
+#exit{position:fixed;top:14px;left:14px;padding:10px 16px;z-index:5;background:#fffd}
+#msg{color:#98402c;margin-top:14px}
+#faceLight{width:min(100vw,177.77778vh)}
+#movie{z-index:4}
+@media(max-width:640px){nav{flex-direction:column;gap:12px;margin:22px auto}nav button{display:flex;width:min(84vw,360px);align-items:center;padding:0;gap:24px}img{width:48%;aspect-ratio:1.55;margin:0}}
+</style>
+<main id="home"><h1>누구랑 눈 맞출래?</h1><p>내가 가까이 오면 카메라를 2초 동안 바라봐 줘!</p>
+<nav><button data-id="left"><img src="left.jpg" alt="">별이랑</button><button data-id="center"><img src="center.jpg" alt="">꽃이랑</button><button data-id="right"><img src="right.jpg" alt="">달이랑</button></nav>
+<small>친구를 고르면 카메라를 사용해요. 얼굴 영상은 기기 안에서만 처리하고 저장하지 않아요.</small>
+<p id="msg" role="status"></p></main>
+<section id="scene" hidden><div id="stage">
+<video id="idle" class="layer" muted playsinline></video>
+<video id="closeup" class="layer" muted playsinline preload="auto" style="opacity:0;transition:opacity .18s"></video>
+<video id="back" class="layer" muted playsinline preload="auto" style="opacity:0;transition:opacity .16s"></video>
+<video id="movie" class="layer" muted playsinline preload="auto" hidden></video></div>
+<div id="instruction" class="instruction"></div>
+<div id="faceLight" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<button id="exit">‹ 다시 고르기</button></section>
+<video muted playsinline id="cam" style="position:fixed;width:1px;opacity:0;pointer-events:none"></video>
+<script src="handoff.js"></script><script src="inspect.js"></script><script src="dialogue.js"></script><script src="sound.js"></script><script src="demo.js"></script></html>
