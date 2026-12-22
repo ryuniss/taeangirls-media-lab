@@ -14,7 +14,10 @@ small{font:14px/1.6 system-ui;color:#705f61;word-break:keep-all}
 #exit{position:fixed;top:14px;left:14px;padding:10px 16px;z-index:5;background:#fffd}
 #msg{color:#98402c;margin-top:14px}
 #faceLight{width:min(100vw,177.77778vh)}
-#movie{z-index:4}
+#stage{background:#faf6f2}
+.layer{background:transparent}
+#closeup,#back{z-index:2}
+#movie{z-index:4;opacity:0;transition:opacity .25s}
 .fixed{overflow:hidden}
 .fixed :is(nav,#exit,.pick){display:none}
 #soundHint{position:fixed;top:14px;left:14px;padding:10px 16px;z-index:5;border-radius:22px;background:#fffd;font-size:18px}
@@ -26,13 +29,14 @@ small{font:14px/1.6 system-ui;color:#705f61;word-break:keep-all}
 <small><span class="pick">친구를 고르면 </span>카메라를 사용해요. 얼굴 영상은 기기 안에서만 처리하고 저장하지 않아요.</small>
 <p id="msg" role="status"></p></main>
 <section id="scene" hidden><div id="stage">
-<video id="idle" class="layer" muted playsinline></video>
+<video id="idle" class="layer" muted playsinline preload="auto"></video>
+<video id="idleNext" class="layer" muted playsinline preload="auto"></video>
 <video id="closeup" class="layer" muted playsinline preload="auto" style="opacity:0;transition:opacity .18s"></video>
 <video id="back" class="layer" muted playsinline preload="auto" style="opacity:0;transition:opacity .16s"></video>
-<video id="movie" class="layer" muted playsinline preload="auto" hidden></video></div>
+<video id="movie" class="layer" muted playsinline preload="auto"></video></div>
 <div id="instruction" class="instruction"></div>
 <div id="faceLight" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
 <button id="exit">‹ 다시 고르기</button>
 <div id="soundHint" hidden>화면을 한 번 누르면 소리가 켜져!</div></section>
 <video muted playsinline id="cam" style="position:fixed;width:1px;opacity:0;pointer-events:none"></video>
-<script src="handoff.js"></script><script src="inspect.js"></script><script src="dialogue.js"></script><script src="sound.js"></script><script src="demo.js"></script></html>
+<script src="handoff.js"></script><script src="clips.js"></script><script src="inspect.js"></script><script src="dialogue.js"></script><script src="sound.js"></script><script src="demo.js"></script></html>
