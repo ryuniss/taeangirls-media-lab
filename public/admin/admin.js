@@ -5,7 +5,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var ws = null; var state = null; var serverSkew = 0;
   var PHASE_KO = { collecting: '수집 중 (개별 인식/영상)', preparing: '피날레 준비 (프리로드)', scheduled: '피날레 시작 예약', playing: '피날레 재생 중' };
-  var LABEL = { left: '왼쪽 (left)', center: '가운데 (center)', right: '오른쪽 (right)' };
+  var LABEL = { left: '담지 · 왼쪽 (left)', center: '순희 · 가운데 (center)', right: '하루미 · 오른쪽 (right)' };
 
   function send(msg) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg)); }
 

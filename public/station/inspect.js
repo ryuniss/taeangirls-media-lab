@@ -105,3 +105,20 @@ window.createFaceHold = function () {
     }
   };
 };
+
+// Invite a distant visitor closer, but only after they have stayed in view for
+// a moment, and keep the line up long enough to read.
+window.createCloserPrompt = function () {
+  let since, last, until = 0;
+  return {
+    clear(){ since=last=undefined; until=0; },
+    // `instant`: this visitor was already accepted and has just stepped back.
+    sample(far, now, instant) {
+      if (!far) return;
+      if (last==null || now-last>700) since=now;
+      last=now;
+      if (instant || now-since>=800) until=now+2000;
+    },
+    active(now){ return now<until; }
+  };
+};

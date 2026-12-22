@@ -33,7 +33,7 @@ var poll = setInterval(function () {
   }
 }, 50);
 
-// Only a presence flag leaves the worker. No identity features or face crops.
+// Only presence and an estimated distance leave the worker. No identity features or face crops.
 async function faceDetector(cv) {
   const response = await fetch('/station/face.xml');
   if (!response.ok) throw new Error('face model HTTP ' + response.status);
@@ -43,6 +43,7 @@ async function faceDetector(cv) {
   if (!classifier.load('face.xml')) throw new Error('face model unavailable');
   const gray = new cv.Mat();
   const faces = new cv.RectVector();
+  const gate = MLRecognizerCore.createFaceGate(options.face);
   return {
     processFrame(image) {
       const frame = cv.matFromImageData(image);
@@ -50,8 +51,10 @@ async function faceDetector(cv) {
         cv.cvtColor(frame, gray, cv.COLOR_RGBA2GRAY);
         cv.equalizeHist(gray, gray);
         classifier.detectMultiScale(gray, faces, 1.12, 5, 0, new cv.Size(44,44), new cv.Size(0,0));
-        const ok = faces.size() > 0;
-        return {best:{id:'face', ok, good:Number(ok), inliers:0}};
+        const boxes = [];
+        for (let i = 0; i < faces.size(); i++) boxes.push(faces.get(i));
+        const {ok, far, distanceCm} = gate(boxes, image.width, image.height);
+        return {best:{id:'face', ok, far, distanceCm, good:Number(ok), inliers:0}};
       } finally { frame.delete(); }
     },
     dispose() {
