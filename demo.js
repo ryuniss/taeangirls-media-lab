@@ -9,7 +9,12 @@ const pc=new URLSearchParams(location.search).get('pc');
 const fixed=['left','center','right'].includes(pc)?pc:null;
 if(fixed)document.body.classList.add('fixed');
 const $=id=>document.getElementById(id);
-const idle=$('idle'), cam=$('cam'), light=$('faceLight'), movie=$('movie');
+const cam=$('cam'), light=$('faceLight'), movie=$('movie');
+// Played in this order while nobody is recognised. `together` walks up to the
+// glass and back, so it only starts when nobody has been in view for a while.
+const IDLE_CLIPS=['greeting','idle','waiting','together','detecting','recognized'];
+const IDLE_LINES={greeting:'hello',idle:'close',waiting:'card',recognized:'close',detecting:'lens'};
+const EMPTY_MS=8000;
 let stream,worker,timer,finished=false;
 function release(){
  clearInterval(timer);
@@ -46,31 +51,48 @@ async function start(role){
  light.dataset.role=role;
  movie.src=src('movie');movie.onended=()=>fixed?again():leave();movie.onerror=fail;
  let name='greeting',ready=false,busy=false,deadline=0,last=-1,seenAt=0,visible=false,playing=false,restUntil=0;
- function attract(){
-  idle.src=src(name);idle.play().catch(fail);
+ let faceAt=-Infinity,pending=false;
+ const clips=createClips({role,players:[$('idle'),$('idleNext')],order:IDLE_CLIPS,onEnded:advance,onError:fail});
+ function show(clip,shown){
+  clips.play(clip,()=>{if(finished)return;name=clip;shown?.();});
+ }
+ function advance(){
+  if(inspect.active||playing)return;
+  if(pending)return approach();
+  const occupied=performance.now()-faceAt<EMPTY_MS;
+  show(clips.next(clip=>clip==='together'&&occupied));
+ }
+ function approach(){
+  pending=false;clips.settle();
+  deadline=inspectionDeadline();inspect.begin(clips.front,name,deadline);
  }
  // Wait for the next visitor without reloading, so the camera and sound stay on.
+ // The last picture stays up until the greeting is ready to replace it.
  function again(){
-  inspect.clear();hold.reset();closer.clear();light.classList.remove('visible');
-  movie.hidden=true;movie.currentTime=0;$('back').currentTime=0;
-  deadline=0;seenAt=0;visible=false;playing=false;
-  restUntil=performance.now()+4000; // let the greeting finish first
-  name='greeting';attract();
-  requestAnimationFrame(tick);
+  show('greeting',()=>{
+   inspect.clear();hold.reset();closer.clear();light.classList.remove('visible');
+   movie.style.opacity='0';
+   setTimeout(()=>{movie.currentTime=0;$('back').currentTime=0;},300);
+   deadline=0;seenAt=0;visible=false;playing=false;
+   restUntil=performance.now()+4000; // let the greeting finish first
+   requestAnimationFrame(tick);
+  });
  }
- idle.onended=()=>{if(!inspect.active&&!playing){name=name==='greeting'?'idle':'greeting';attract();}};
- idle.onerror=fail;
  try{
   stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640}},audio:false});
   if(fixed)stream.getVideoTracks()[0].onended=fail;
   cam.srcObject=stream;await cam.play();
  }catch{leave(fixed?'카메라 사용을 허용해 줘. Safari나 Chrome에서 열어 줘!':'카메라 사용을 허용한 뒤 다시 골라 줘. Safari나 Chrome에서 열어 줘!');return;}
- $('home').style.display='none';$('scene').hidden=false;attract();
+ $('home').style.display='none';$('scene').hidden=false;
+ try{await clips.open('greeting');}catch{return fail();}
+ if(finished)return;
+ show('greeting');
  const canvas=document.createElement('canvas'),g=canvas.getContext('2d',{willReadFrequently:true});
  canvas.width=320;canvas.height=Math.round(320*cam.videoHeight/cam.videoWidth);
  worker=new Worker('recognizer.worker.js');worker.onerror=fail;
  function lost(){
   hold.reset();light.classList.remove('visible');
+  if(pending){pending=false;clips.front.playbackRate=1;}
   if(visible)inspect.lost();
   visible=false;
  }
@@ -80,11 +102,17 @@ async function start(role){
   if(m.type!=='result')return;
   busy=false;
   const now=performance.now();
+  if(m.best?.ok||m.best?.far)faceAt=now;
   if(playing || now<restUntil || (deadline && now>=deadline))return;
   if(!m.best?.ok || now-m.seq>450){closer.sample(!!m.best?.far,now,inspect.active);lost();return;}
   closer.clear();
-  if(!inspect.active){deadline=inspectionDeadline();inspect.begin(idle,name,deadline);}
-  visible=true;seenAt=m.seq;inspect.found();
+  visible=true;seenAt=m.seq;
+  if(!inspect.active){
+   // The close-up starts from the standing pose, so hurry the walk to its end.
+   if(name==='together'&&!clips.front.ended){pending=true;clips.front.playbackRate=2;return;}
+   approach();
+  }
+  inspect.found();
   if(inspect.closeAt==null||m.seq<inspect.closeAt)return;
   const ms=hold.sample(true,m.seq,inspect.closeAt,now);
   if(!ms){light.classList.remove('visible');void light.offsetWidth;}
@@ -106,14 +134,20 @@ async function start(role){
   const cue=inspect.step(now);
   if(cue==='done'){
    playing=true;light.classList.remove('visible');sound.success();
-   inspect.clear();idle.pause();movie.hidden=false;movie.play().catch(fail);return;
+   showDialogue(role,'finale_movie','movie',0); // no caption over the film
+   movie.play().catch(fail);
+   (function reveal(){
+    if(finished)return;
+    if(movie.currentTime>0)movie.style.opacity='1';else requestAnimationFrame(reveal);
+   })();
+   return;
   }
-  if(cue==='timeout')return fixed?again():leave();
+  if(cue==='timeout')return again();
   if(cue==='returning')lost();
-  const v=cue?(cue==='returning'?$('back'):$('closeup')):idle;
+  const v=cue?(cue==='returning'?$('back'):$('closeup')):clips.front;
   sound.follow(cue?(cue==='returning'?'return':'inspect'):name,v);
   const nudge=(!cue||cue==='retryCard')&&closer.active(now)?'closer':cue;
-  showDialogue(role,cue?'detecting':'idle','animation:'+name,v.currentTime,nudge||(name==='greeting'?'hello':'close'));
+  showDialogue(role,cue?'detecting':'idle','animation:'+name,v.currentTime,nudge||(pending?'detecting':IDLE_LINES[name]));
   requestAnimationFrame(tick);
  }
  requestAnimationFrame(tick);
