@@ -3,6 +3,11 @@ window.faceMode=true;
 // Visitors further than this (estimated from face size) are asked to come closer.
 // Try another value without editing: add ?distance=90 to the address.
 const FACE={maxDistanceCm:Number(new URLSearchParams(location.search).get('distance'))||70,centerWidth:.5};
+// One link per computer: ?pc=left, ?pc=center or ?pc=right skips the picker and
+// keeps that character on screen, visitor after visitor. Works with ?distance=.
+const pc=new URLSearchParams(location.search).get('pc');
+const fixed=['left','center','right'].includes(pc)?pc:null;
+if(fixed)document.body.classList.add('fixed');
 const $=id=>document.getElementById(id);
 const idle=$('idle'), cam=$('cam'), light=$('faceLight'), movie=$('movie');
 let stream,worker,timer,finished=false;
@@ -14,8 +19,15 @@ function release(){
 function leave(message=''){
  if(finished)return;
  finished=true;release();
+ if(fixed)return recover(message);
  sessionStorage.setItem('demoNote',message);
  location.reload();
+}
+// Nobody may be around to press a button, so a fixed screen retries by itself.
+function recover(message){
+ $('scene').hidden=true;$('home').style.display='';
+ $('msg').textContent=message;
+ setTimeout(()=>location.reload(),5000);
 }
 $('msg').textContent=sessionStorage.getItem('demoNote')||'';
 sessionStorage.removeItem('demoNote');
@@ -29,20 +41,30 @@ async function start(role){
  const sound=createCharacterSound(role);
  const src=name=>role+'-'+name+'.mp4';
  const hold=createFaceHold(),closer=createCloserPrompt();
- const fail=()=>leave('잠시 후 다시 눌러 줄래? 인터넷 연결도 확인해 줘.');
+ const fail=()=>leave(fixed?'잠깐만 기다려 줘. 금방 다시 올게!':'잠시 후 다시 눌러 줄래? 인터넷 연결도 확인해 줘.');
  const inspect=createInspection({role,video:$('closeup'),src:src('inspect'),returnVideo:$('back'),returnSrc:src('return'),onError:fail});
  light.dataset.role=role;
- movie.src=src('movie');movie.onended=()=>leave();movie.onerror=fail;
- let name='greeting',ready=false,busy=false,deadline=0,last=-1,seenAt=0,visible=false,playing=false;
+ movie.src=src('movie');movie.onended=()=>fixed?again():leave();movie.onerror=fail;
+ let name='greeting',ready=false,busy=false,deadline=0,last=-1,seenAt=0,visible=false,playing=false,restUntil=0;
  function attract(){
   idle.src=src(name);idle.play().catch(fail);
+ }
+ // Wait for the next visitor without reloading, so the camera and sound stay on.
+ function again(){
+  inspect.clear();hold.reset();closer.clear();light.classList.remove('visible');
+  movie.hidden=true;movie.currentTime=0;$('back').currentTime=0;
+  deadline=0;seenAt=0;visible=false;playing=false;
+  restUntil=performance.now()+4000; // let the greeting finish first
+  name='greeting';attract();
+  requestAnimationFrame(tick);
  }
  idle.onended=()=>{if(!inspect.active&&!playing){name=name==='greeting'?'idle':'greeting';attract();}};
  idle.onerror=fail;
  try{
   stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640}},audio:false});
+  if(fixed)stream.getVideoTracks()[0].onended=fail;
   cam.srcObject=stream;await cam.play();
- }catch{leave('카메라 사용을 허용한 뒤 다시 골라 줘. Safari나 Chrome에서 열어 줘!');return;}
+ }catch{leave(fixed?'카메라 사용을 허용해 줘. Safari나 Chrome에서 열어 줘!':'카메라 사용을 허용한 뒤 다시 골라 줘. Safari나 Chrome에서 열어 줘!');return;}
  $('home').style.display='none';$('scene').hidden=false;attract();
  const canvas=document.createElement('canvas'),g=canvas.getContext('2d',{willReadFrequently:true});
  canvas.width=320;canvas.height=Math.round(320*cam.videoHeight/cam.videoWidth);
@@ -58,7 +80,7 @@ async function start(role){
   if(m.type!=='result')return;
   busy=false;
   const now=performance.now();
-  if(playing || (deadline && now>=deadline))return;
+  if(playing || now<restUntil || (deadline && now>=deadline))return;
   if(!m.best?.ok || now-m.seq>450){closer.sample(!!m.best?.far,now,inspect.active);lost();return;}
   closer.clear();
   if(!inspect.active){deadline=inspectionDeadline();inspect.begin(idle,name,deadline);}
@@ -67,11 +89,11 @@ async function start(role){
   const ms=hold.sample(true,m.seq,inspect.closeAt,now);
   if(!ms){light.classList.remove('visible');void light.offsetWidth;}
   light.classList.add('visible');
-  if(ms>=2000){inspect.confirm(now);release();}
+  if(ms>=2000){inspect.confirm(now);if(!fixed)release();}
  };
  worker.postMessage({type:'init',options:{mode:'face',face:FACE}});
  timer=setInterval(()=>{
-  if(!ready||busy||cam.readyState<2||last===cam.currentTime)return;
+  if(!ready||busy||playing||cam.readyState<2||last===cam.currentTime)return;
   last=cam.currentTime;
   g.drawImage(cam,0,0,canvas.width,canvas.height);
   const imageData=g.getImageData(0,0,canvas.width,canvas.height);
@@ -79,13 +101,14 @@ async function start(role){
  },200);
  function tick(now){
   if(finished)return;
+  if(fixed)$('soundHint').hidden=sound.status().state!=='suspended';
   if(visible && now-seenAt>450)lost();
   const cue=inspect.step(now);
   if(cue==='done'){
    playing=true;light.classList.remove('visible');sound.success();
    inspect.clear();idle.pause();movie.hidden=false;movie.play().catch(fail);return;
   }
-  if(cue==='timeout')return leave();
+  if(cue==='timeout')return fixed?again():leave();
   if(cue==='returning')lost();
   const v=cue?(cue==='returning'?$('back'):$('closeup')):idle;
   sound.follow(cue?(cue==='returning'?'return':'inspect'):name,v);
@@ -95,3 +118,4 @@ async function start(role){
  }
  requestAnimationFrame(tick);
 }
+if(fixed)start(fixed);
