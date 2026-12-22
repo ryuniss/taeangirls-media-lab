@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>전시 설치 방법</title>
+<style>
+body{max-width:42rem;margin:0 auto;padding:3rem 1.25rem 5rem;font:18px/1.75 "Apple SD Gothic Neo",sans-serif;color:#272338;background:#fffaf5;word-break:keep-all}
+h1{font-size:2rem;line-height:1.3}
+h2{margin-top:2.75rem;font-size:1.35rem}
+li{margin:.5rem 0}
+b{color:#48245b}
+table{border-collapse:collapse;width:100%}
+td,th{text-align:left;vertical-align:top;padding:.6rem .75rem .6rem 0;border-bottom:1px solid #e9ded5}
+</style>
+<h1>전시 설치 방법</h1>
+<p>iMac 세 대에 이 폴더를 똑같이 복사하고, 자리에 맞는 파일을 더블클릭하면 됩니다. 전시할 때 인터넷은 필요 없습니다.</p>
+
+<h2>1. 준비 (한 번만)</h2>
+<ol>
+<li>iMac마다 Google Chrome을 설치합니다. 이때만 인터넷이 필요합니다.</li>
+<li>이 폴더를 iMac마다 <b>바탕화면</b>에 통째로 복사합니다. 외장 디스크에서 바로 실행하지 마세요.</li>
+<li>세 iMac을 랜선으로 <b>같은 공유기</b>에 꽂습니다. 인터넷이 안 되는 공유기여도 됩니다.</li>
+</ol>
+
+<h2>2. 켜기</h2>
+<table>
+<tr><th>자리</th><th>더블클릭할 파일</th></tr>
+<tr><td>왼쪽 iMac</td><td><b>1 왼쪽 담지 켜기</b></td></tr>
+<tr><td>가운데 iMac</td><td><b>2 가운데 순희 켜기</b></td></tr>
+<tr><td>오른쪽 iMac</td><td><b>3 오른쪽 하루미 켜기</b></td></tr>
+</table>
+<ul>
+<li>켜는 순서는 상관없습니다. 세 대가 서로를 자동으로 찾습니다.</li>
+<li>처음에는 묻는 창이 뜹니다. 카메라, 바탕화면 폴더, 들어오는 네트워크 연결을 모두 <b>허용</b>해 주세요.</li>
+<li>글자가 나오는 검은색(또는 흰색) 터미널 창은 닫지 말고 그대로 두세요.</li>
+</ul>
+
+<h2>3. 끄기</h2>
+<p><b>Command + Q</b>로 전체화면을 닫고 <b>전시 끄기</b>를 더블클릭합니다.</p>
+
+<h2>4. 완성된 영상 넣기</h2>
+<p>지금은 4초짜리 테스트 영상이 들어 있습니다. 편집이 끝나면 프로그램은 그대로 두고 영상만 바꿉니다. 길이는 자유입니다.</p>
+<ol>
+<li>전시가 켜진 상태에서 <b>Command + Q</b>를 누르고 <b>영상 바꾸기</b>를 더블클릭합니다.</li>
+<li><b>개별 영상</b>을 골라 그 자리 친구의 영상을 넣습니다. 가로 1920, 세로 1080의 MP4(H.264)여야 합니다.</li>
+<li><b>전체 영상 조각</b>을 골라 그 자리의 조각을 넣습니다. 전체 영상은 가로 5760, 세로 1080으로 만든 뒤 1920씩 왼쪽, 가운데, 오른쪽 세 조각으로 나눕니다. 세 조각의 길이는 같아야 합니다.</li>
+<li>iMac마다 한 번씩 하고, 켜기 파일을 다시 더블클릭합니다.</li>
+</ol>
+
+<h2>잘 안 될 때</h2>
+<table>
+<tr><td>파일이 열리지 않고 “확인되지 않은 개발자” 또는 “악성 코드가 없음을 확인할 수 없음”이라고 나와요</td><td>창을 닫고 시스템 설정 → 개인정보 보호 및 보안에서 아래로 내려 <b>그래도 열기</b>를 누릅니다.</td></tr>
+<tr><td>“친구들을 다시 부르고 있어”가 계속 보여요</td><td>가운데 iMac이 켜져 있는지, 세 대의 랜선이 같은 공유기에 꽂혀 있는지 확인합니다. 가운데 iMac의 방화벽이 연결을 막고 있을 수도 있습니다.</td></tr>
+<tr><td>얼굴을 알아보지 못해요</td><td>시스템 설정 → 개인정보 보호 및 보안 → 카메라에서 Chrome을 켭니다. 화면 가운데에서 60~70cm까지 다가가 보세요.</td></tr>
+<tr><td>내 영상이 끝났는데 전체 영상이 안 나와요</td><td>세 화면의 개별 영상이 모두 끝나야 전체 영상이 나옵니다. 혼자 시험할 때는 가운데 iMac의 <code>http://localhost:8080/admin/</code>에서 테스트 인식을 누릅니다.</td></tr>
+</table>
+</html>

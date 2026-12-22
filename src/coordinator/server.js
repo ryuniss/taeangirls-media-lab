@@ -12,6 +12,7 @@ const P = require('../../public/shared/protocol.js');
 const { CoordinatorCore } = require('./core.js');
 const { ROOT, loadConfig, parseArgs } = require('../shared/config.js');
 const { createStatic } = require('../shared/static.js');
+const { answerDiscovery } = require('../shared/discovery.js');
 
 function startCoordinator(options = {}) {
   const cfg = options.config || loadConfig(options.configPath);
@@ -143,10 +144,14 @@ function startCoordinator(options = {}) {
     server.listen(port, host, () => {
       const actual = server.address().port;
       log('listening on http://' + host + ':' + actual + '  (admin: /admin/, websocket: /ws)');
+      // Loopback-only runs (rehearsal, tests) must not answer other machines.
+      const discovery = host === '127.0.0.1' ? null
+        : answerDiscovery({ udpPort: options.discoveryPort || ccfg.discoveryPort || actual, wsPort: actual, log });
       resolve({
         core, server, wss, port: actual,
         close: () => new Promise((done) => {
           clearInterval(hb); clearInterval(ticker);
+          if (discovery) discovery.close();
           for (const ws of wss.clients) { try { ws.terminate(); } catch (e) { /* ignore */ } }
           wss.close(() => server.close(() => done()));
         })

@@ -1,5 +1,8 @@
 # 전시 설치 안내 (한국어 · 단계별 체크리스트)
 
+> 배포 압축본에는 Node.js와 실행 파일이 들어 있어 A의 Node 설치와 `npm install`이 필요 없습니다.
+> 압축본의 `설치 방법.html`만 따라 해도 됩니다. 아래는 소스에서 직접 설치하거나 자세히 점검할 때 봅니다.
+
 이 문서는 설치 당일 순서대로 따라 하기 위한 요약본입니다.
 자세한 설명·호환성 표·문제 해결은 [`INSTALL_macOS.md`](INSTALL_macOS.md),
 베젤 보정은 [`BEZEL_CALIBRATION.md`](BEZEL_CALIBRATION.md),
@@ -58,26 +61,23 @@ xattr -dr com.apple.quarantine ~/MediaLab     # 인터넷에서 받은 파일 �
 ## D. 네트워크
 
 - [ ] 세 iMac을 같은 공유기/스위치에 **유선 LAN**으로 연결.
-- [ ] 가운데 iMac(코디네이터)의 IP를 **수동(고정)**으로 설정. 예: `192.168.0.10`
+- [ ] 가운데 iMac의 IP는 자동으로 찾습니다. 찾지 못할 때만 **수동(고정)**으로 설정합니다. 예: `192.168.0.10`
 - [ ] 세 iMac 모두 시스템 설정 → 일반 → 날짜 및 시간 → **자동으로 설정** 켜기.
 - [ ] 처음 실행 시 방화벽 창이 뜨면 node의 들어오는 연결을 **허용**.
 
 ## E. 역할 지정 및 실행
 
-- [ ] 각 iMac에서 `scripts/macos/start-station.command`를 텍스트 편집기로 열고 상단 두 줄을 수정:
-  ```bash
-  ROLE="${STATION_ROLE:-left}"                              # 왼쪽 left / 가운데 center / 오른쪽 right
-  COORDINATOR="${COORDINATOR_URL:-ws://192.168.0.10:8080}"  # 가운데 iMac IP
-  ```
-  가운데 iMac(`center`)은 코디네이터도 자동으로 함께 실행합니다.
-- [ ] Finder에서 `start-station.command` 더블클릭 → Chrome 전체화면(키오스크)으로 스테이션 화면이 열립니다.
+- [ ] 각 iMac에서 자기 파일을 더블클릭: `1 왼쪽 담지 켜기`, `2 가운데 순희 켜기`, `3 오른쪽 하루미 켜기`.
+  가운데 iMac은 코디네이터도 자동으로 함께 실행합니다. 가운데를 자동으로 찾지 못하면
+  `scripts/macos/start-station.command`의 `COORDINATOR`에 `ws://192.168.0.10:8080`처럼 주소를 넣습니다.
+- [ ] Chrome 전체화면(키오스크)으로 스테이션 화면이 열립니다.
 - [ ] 처음 한 번 카메라 권한 **허용** (Chrome + macOS 개인정보 보호 → 카메라).
-- [ ] 부팅 시 자동 실행: 시스템 설정 → 일반 → 로그인 항목에 `start-station.command` 추가.
+- [ ] 부팅 시 자동 실행: 시스템 설정 → 일반 → 로그인 항목에 자기 켜기 파일 추가.
 - [ ] 에너지 절약(디스플레이 끄기/잠자기)은 **안 함**으로 설정 (스크립트도 `caffeinate`로 화면을 켜 둡니다).
 
 ## F. 리허설 점검 (개막 전 필수)
 
-관리자 화면: 아무 iMac의 Chrome에서 `http://192.168.0.10:8080/admin/`
+관리자 화면: 가운데 iMac에서 `http://localhost:8080/admin/`
 
 - [ ] 관리자 화면에서 세 스테이션 모두 **연결됨**, 카메라 **on**, 인식기 **ready**.
 - [ ] 실제 작품을 카메라 앞에 두고 각 스테이션이 인식되는지 확인 (`D` 키로 디버그 패널, `inl` 값 확인).
@@ -98,7 +98,7 @@ xattr -dr com.apple.quarantine ~/MediaLab     # 인터넷에서 받은 파일 �
 | 디버그 패널 | `D` |
 | 전체 리셋 | 관리자 화면 "전체 리셋" |
 | 피날레 강제 시작 | 관리자 화면 "피날레 강제 시작" |
-| 화면이 멈춤 | 관리자 화면 "스테이션 브라우저 새로고침", 그래도 안 되면 `scripts/macos/stop-all.command` 후 다시 `start-station.command` |
+| 화면이 멈춤 | 관리자 화면 "스테이션 브라우저 새로고침", 그래도 안 되면 `전시 끄기` 후 다시 켜기 파일 |
 | "화면을 한 번 눌러 주세요" 표시 | 소리 자동재생이 막힌 상태. 화면을 한 번 클릭 (영상은 음소거로 계속 진행 중) |
 
 로그 파일: `~/MediaLab/logs/` (`coordinator.log`, `station-<역할>.log`)
