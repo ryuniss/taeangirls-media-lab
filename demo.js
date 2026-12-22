@@ -1,5 +1,8 @@
 'use strict';
 window.faceMode=true;
+// Visitors further than this (estimated from face size) are asked to come closer.
+// Try another value without editing: add ?distance=90 to the address.
+const FACE={maxDistanceCm:Number(new URLSearchParams(location.search).get('distance'))||70,centerWidth:.5};
 const $=id=>document.getElementById(id);
 const idle=$('idle'), cam=$('cam'), light=$('faceLight'), movie=$('movie');
 let stream,worker,timer,finished=false;
@@ -25,7 +28,7 @@ async function start(role){
  $('msg').textContent='카메라를 허용해 줘. 곧 만날 수 있어!';
  const sound=createCharacterSound(role);
  const src=name=>role+'-'+name+'.mp4';
- const hold=createFaceHold();
+ const hold=createFaceHold(),closer=createCloserPrompt();
  const fail=()=>leave('잠시 후 다시 눌러 줄래? 인터넷 연결도 확인해 줘.');
  const inspect=createInspection({role,video:$('closeup'),src:src('inspect'),returnVideo:$('back'),returnSrc:src('return'),onError:fail});
  light.dataset.role=role;
@@ -56,7 +59,8 @@ async function start(role){
   busy=false;
   const now=performance.now();
   if(playing || (deadline && now>=deadline))return;
-  if(!m.best?.ok || now-m.seq>450){lost();return;}
+  if(!m.best?.ok || now-m.seq>450){closer.sample(!!m.best?.far,now,inspect.active);lost();return;}
+  closer.clear();
   if(!inspect.active){deadline=inspectionDeadline();inspect.begin(idle,name,deadline);}
   visible=true;seenAt=m.seq;inspect.found();
   if(inspect.closeAt==null||m.seq<inspect.closeAt)return;
@@ -65,7 +69,7 @@ async function start(role){
   light.classList.add('visible');
   if(ms>=2000){inspect.confirm(now);release();}
  };
- worker.postMessage({type:'init',options:{mode:'face'}});
+ worker.postMessage({type:'init',options:{mode:'face',face:FACE}});
  timer=setInterval(()=>{
   if(!ready||busy||cam.readyState<2||last===cam.currentTime)return;
   last=cam.currentTime;
@@ -85,7 +89,8 @@ async function start(role){
   if(cue==='returning')lost();
   const v=cue?(cue==='returning'?$('back'):$('closeup')):idle;
   sound.follow(cue?(cue==='returning'?'return':'inspect'):name,v);
-  showDialogue(role,cue?'detecting':'idle','animation:'+name,v.currentTime,cue||(name==='greeting'?'hello':'close'));
+  const nudge=(!cue||cue==='retryCard')&&closer.active(now)?'closer':cue;
+  showDialogue(role,cue?'detecting':'idle','animation:'+name,v.currentTime,nudge||(name==='greeting'?'hello':'close'));
   requestAnimationFrame(tick);
  }
  requestAnimationFrame(tick);

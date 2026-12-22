@@ -173,5 +173,32 @@
     return out;
   };
 
-  return { Recognizer: Recognizer, ConfidenceTracker: ConfidenceTracker, checkGeometry: checkGeometry, toGray: toGray };
+  // Distance is estimated from the face box: a face about 17 cm wide, seen by a
+  // webcam whose short side covers about 36 degrees. Accurate to roughly +-20 %.
+  var FACE_DISTANCE_CM = 26;
+
+  /**
+   * Decides whether one of the detected faces belongs to a visitor standing at
+   * this screen. Once accepted, a face may drift 15 % further before it is lost,
+   * so a visitor at the limit does not flicker in and out.
+   */
+  function createFaceGate(opts) {
+    opts = opts || {};
+    var maxCm = opts.maxDistanceCm > 0 ? opts.maxDistanceCm : 70;
+    var centerWidth = opts.centerWidth > 0 ? opts.centerWidth : 0.5;
+    var accepted = false;
+    return function (boxes, width, height) {
+      var slack = accepted ? 1.15 : 1;
+      var nearest = null;
+      boxes.forEach(function (b) {
+        var cm = FACE_DISTANCE_CM * Math.min(width, height) / b.width;
+        var offset = Math.abs((b.x + b.width / 2) / width - 0.5);
+        if (offset <= centerWidth / 2 * slack && (!nearest || cm < nearest)) nearest = cm;
+      });
+      accepted = nearest !== null && nearest <= maxCm * slack;
+      return { ok: accepted, far: nearest !== null && !accepted, distanceCm: nearest === null ? null : Math.ceil(nearest) };
+    };
+  }
+
+  return { createFaceGate: createFaceGate, Recognizer: Recognizer, ConfidenceTracker: ConfidenceTracker, checkGeometry: checkGeometry, toGray: toGray };
 });
