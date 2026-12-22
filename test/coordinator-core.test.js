@@ -207,3 +207,39 @@ test('individual_done during finale is ignored', () => {
   assert.strictEqual(r.accepted, false);
   assert.strictEqual(h.core.phase, 'preparing');
 });
+
+test('films count whoever watched them, however far apart', () => {
+  const h = setup({ staleClientMs: 1e12 }); h.connectAll();
+  h.ev('left', 'recognized'); h.ev('left', 'individual_done');
+  h.clock.t += 3 * 3600 * 1000; h.core.tick();
+  assert.strictEqual(h.core.phase, 'collecting'); // no automatic finale
+  h.ev('left', 'recognized'); h.ev('left', 'individual_done'); // the same screen again does not count twice
+  h.ev('right', 'recognized'); h.ev('right', 'individual_done');
+  assert.strictEqual(h.core.phase, 'collecting');
+  h.ev('center', 'recognized'); h.ev('center', 'individual_done');
+  assert.strictEqual(h.core.phase, 'preparing');
+});
+
+test('the finale waits for a repeat visitor to finish a film', () => {
+  const h = setup({ staleClientMs: 1e12 }); h.connectAll();
+  h.ev('left', 'recognized'); h.ev('left', 'individual_done');
+  h.ev('center', 'recognized'); h.ev('center', 'individual_done');
+  h.ev('left', 'recognized'); // someone else watches the left film again
+  h.ev('right', 'recognized'); h.ev('right', 'individual_done');
+  h.ev('center', 'finale_ready', { duration: 15 }); h.ev('right', 'finale_ready', { duration: 15 });
+  h.clock.t += 60000; h.core.tick(); // far beyond readyTimeoutMs
+  assert.strictEqual(h.core.phase, 'preparing');
+  h.ev('left', 'individual_done');
+  h.ev('left', 'finale_ready', { duration: 15 });
+  assert.strictEqual(h.core.phase, 'scheduled');
+});
+
+test('a screen that vanishes mid-film does not block the finale', () => {
+  const h = setup(); h.connectAll();
+  completeIndividuals(h);
+  h.ev('left', 'recognized');
+  h.ev('center', 'finale_ready', { duration: 15 }); h.ev('right', 'finale_ready', { duration: 15 });
+  h.core.disconnect('left', 'left-c');
+  h.clock.t += 5000; h.core.tick();
+  assert.strictEqual(h.core.phase, 'scheduled');
+});

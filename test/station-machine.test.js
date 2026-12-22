@@ -98,3 +98,37 @@ test('events in wrong state are ignored', () => {
   assert.strictEqual(r.ctx.state, S.IDLE);
   assert.strictEqual(r.effects.length, 0);
 });
+
+test('after its film a screen welcomes the next visitor and stays counted', () => {
+  let r = run([E.RECOGNIZED, E.RECOGNIZED_ANIM_DONE, E.INDIVIDUAL_DONE]);
+  assert.ok(r.effects.some((f) => f.type === 'rest'));
+  r = run([E.WAITING_DONE], r.ctx);
+  assert.strictEqual(r.ctx.state, S.IDLE);
+  assert.strictEqual(r.ctx.individualDone, true);
+  assert.ok(r.effects.some((f) => f.type === 'start_scanning'));
+  r = run([E.RECOGNIZED, E.RECOGNIZED_ANIM_DONE], r.ctx);
+  assert.strictEqual(r.ctx.state, S.INDIVIDUAL);
+  assert.ok(r.effects.some((f) => f.type === 'play_individual'));
+});
+
+test('a finale during a visitor film waits for the film to end', () => {
+  let r = run([E.RECOGNIZED, E.FINALE_PREPARE]);
+  assert.strictEqual(r.ctx.state, S.RECOGNIZED);
+  r = run([E.RECOGNIZED_ANIM_DONE, E.FINALE_PREPARE], r.ctx);
+  assert.strictEqual(r.ctx.state, S.INDIVIDUAL);
+  assert.ok(!r.effects.some((f) => f.type === 'preload_finale'));
+  r = run([E.INDIVIDUAL_DONE], r.ctx);
+  assert.strictEqual(r.ctx.state, S.FINALE_LOADING);
+  assert.strictEqual(r.effects.filter((f) => f.type === 'preload_finale').length, 1);
+  assert.ok(!r.effects.some((f) => f.type === 'rest'));
+});
+
+test('a forced finale interrupts a film', () => {
+  const r = run([E.RECOGNIZED, E.RECOGNIZED_ANIM_DONE, { type: E.FINALE_PREPARE, force: true }]);
+  assert.strictEqual(r.ctx.state, S.FINALE_LOADING);
+});
+
+test('the waiting timer does nothing once the finale is loading', () => {
+  const r = run([E.RECOGNIZED, E.RECOGNIZED_ANIM_DONE, E.INDIVIDUAL_DONE, E.FINALE_PREPARE, E.WAITING_DONE]);
+  assert.strictEqual(r.ctx.state, S.FINALE_LOADING);
+});

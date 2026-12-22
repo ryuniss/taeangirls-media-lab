@@ -13,6 +13,7 @@ const DEFAULTS = {
   finaleEndGraceMs: 5000,
   staleClientMs: 10000,
   proceedWithoutAllReady: true,
+  maxShowingMs: 300000, // a film running longer than this no longer holds the finale back
   maxPrepareRetries: 2,
   finaleDurationSec: 60,
   maxProcessedEvents: 2000
@@ -26,6 +27,7 @@ function freshStation() {
     recognized: false,
     recognizedSource: null,
     individualDone: false,
+    showingSince: null, // a visitor is watching this screen's film right now
     ready: false,
     readyDuration: null,
     ended: false,
@@ -109,6 +111,8 @@ class CoordinatorCore {
       if (msg.progress.individualDone) { s.recognized = true; s.individualDone = true; }
     }
 
+    s.showingSince = msg.sessionId === this.sessionId && msg.progress && msg.progress.showing ? (s.showingSince || this.now()) : null;
+
     if (this.phase === P.PHASES.PREPARING) {
       if (!s.ready) this.send(role, { type: P.S2C.FINALE_PREPARE, sessionId: this.sessionId });
     } else if (this.phase === P.PHASES.SCHEDULED || this.phase === P.PHASES.PLAYING) {
@@ -166,12 +170,14 @@ class CoordinatorCore {
     let accepted = false;
     switch (msg.kind) {
       case P.EVENTS.RECOGNIZED:
+        s.showingSince = this.now(); // also for repeat visitors
         if (this.phase === P.PHASES.COLLECTING && !s.recognized) {
           s.recognized = true; s.recognizedSource = msg.source || 'camera'; accepted = true;
           this.log('recognized', { role, source: s.recognizedSource });
         }
         break;
       case P.EVENTS.INDIVIDUAL_DONE:
+        s.showingSince = null;
         if (this.phase === P.PHASES.COLLECTING && !s.individualDone) {
           s.recognized = true; s.individualDone = true; accepted = true;
           this.log('individual video done', { role });
@@ -212,12 +218,22 @@ class CoordinatorCore {
     return true;
   }
 
+  /** Screens in the middle of a visitor's film; they join when it ends. */
+  showing() {
+    return P.ROLES.filter((r) => {
+      const s = this.stations[r];
+      return s.connected && s.showingSince != null && this.now() - s.showingSince < this.cfg.maxShowingMs;
+    });
+  }
+
   prepareFinale(reason) {
     this.phase = P.PHASES.PREPARING;
     for (const r of P.ROLES) { this.stations[r].ready = false; this.stations[r].readyDuration = null; this.stations[r].ended = false; }
     this.finale = { reason, readyDeadline: this.now() + this.cfg.readyTimeoutMs, retries: 0, startAt: null, endDeadline: null, durationSec: null };
+    const force = reason === 'admin-force';
+    if (force) for (const r of P.ROLES) this.stations[r].showingSince = null;
     this.log('finale preparing', { reason });
-    this.broadcast({ type: P.S2C.FINALE_PREPARE, sessionId: this.sessionId });
+    this.broadcast({ type: P.S2C.FINALE_PREPARE, sessionId: this.sessionId, force });
   }
 
   scheduleFinale(reason) {
@@ -287,6 +303,7 @@ class CoordinatorCore {
         this.log('station timed out', { role: r });
       }
     }
+    if (this.phase === P.PHASES.PREPARING && this.showing().length) this.finale.readyDeadline = now + this.cfg.readyTimeoutMs;
     if (this.phase === P.PHASES.PREPARING && now >= this.finale.readyDeadline) {
       const ready = P.ROLES.filter((r) => this.stations[r].ready);
       if (ready.length > 0 && this.cfg.proceedWithoutAllReady) {

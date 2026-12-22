@@ -40,7 +40,7 @@
   var worker = null; var workerState = 'loading'; var inFlight = false; var frameSeq = 0;
   var tracker = null; var lastResult = null; var lastMs = 0;
   var scanning = false; var scanTimer = null;
-  var prevSmall = null; var greetingTimer = null; var lastGreetingAt = 0;
+  var prevSmall = null; var restTimer = null; var greetingTimer = null; var lastGreetingAt = 0;
 
   // Restore session progress across a page reload (same browser tab only).
   try {
@@ -74,7 +74,7 @@
       if (event.type === E.CANDIDATE_LOST) { inspection.lost(); return; }
       if (event.type === E.CANDIDATE) { inspection.found(); return; }
       if (event.type === E.TRIGGER && ctx.state === S.RECOGNIZED) return;
-      if ([E.RESET,E.FINALE_PREPARE].includes(event.type)) {
+      if (event.type === E.RESET || (event.type === E.FINALE_PREPARE && (event.force || !M.isShowing(ctx.state)))) {
         inspection.clear();
         inspectionCue = null;
       }
@@ -112,6 +112,10 @@
       case 'play_individual':
         sound.success();
         media.playIndividual(function () { dispatch({ type: E.INDIVIDUAL_DONE }); });
+        break;
+      case 'rest':
+        clearTimeout(restTimer);
+        restTimer = setTimeout(function () { dispatch({ type: E.WAITING_DONE }); }, cfg.recognition.waitingHoldMs || 8000);
         break;
       case 'send_event':
         sendEvent(fx);
@@ -235,7 +239,7 @@
       wsConnected = true; reconnectDelay = 1000;
       $('offline').classList.add('hidden');
       wsSend({ type: P.C2S.HELLO, role: role, clientId: clientId, sessionId: sessionId,
-        progress: { recognized: ctx.recognized, individualDone: ctx.individualDone } });
+        progress: { recognized: ctx.recognized, individualDone: ctx.individualDone, showing: M.isShowing(ctx.state) } });
       // Burst of pings for a quick clock estimate, then periodic.
       for (var i = 0; i < 5; i++) setTimeout(ping, i * 150);
       // Flush queued events (coordinator drops stale/duplicate ones).
@@ -279,7 +283,7 @@
         if (msg.sessionId === sessionId) dispatch({ type: E.TRIGGER, source: msg.source || 'admin' });
         break;
       case P.S2C.FINALE_PREPARE:
-        if (msg.sessionId === sessionId) dispatch({ type: E.FINALE_PREPARE });
+        if (msg.sessionId === sessionId) dispatch({ type: E.FINALE_PREPARE, force: !!msg.force });
         break;
       case P.S2C.FINALE_START:
         if (msg.sessionId === sessionId) dispatch({ type: E.FINALE_START, startAt: msg.startAt });
@@ -578,13 +582,12 @@
     bindUi();
     if (params.get('debug') === '1') toggleDebug();
     // Sessions restored from sessionStorage resume in the right visual state.
-    ctx.state = ctx.individualDone ? S.WAITING : S.IDLE;
-    if (ctx.recognized && !ctx.individualDone) { ctx.recognized = false; } // replay from the start after reload
-    runEffect({ type: 'play_animation', name: ctx.state === S.WAITING ? 'waiting' : 'idle' });
+    ctx.state = S.IDLE; ctx.recognized = false; // a finished film stays counted (individualDone)
+    runEffect({ type: 'play_animation', name: 'idle' });
     updateInstruction();
     startCamera();
     startWorker();
-    if (ctx.state === S.IDLE) startScanning(); else scanTimer = setInterval(scanTick, cfg.recognition.intervalMs || 200);
+    startScanning();
     connect();
     setInterval(ping, (cfg.sync && cfg.sync.pingIntervalMs) || 2000);
     setInterval(sendStatus, 2000);

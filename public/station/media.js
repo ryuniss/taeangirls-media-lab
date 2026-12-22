@@ -258,10 +258,11 @@
     return new Promise(function (resolve) {
       var v = self.mainVideo;
       var settled = false;
+      var failed = function () { finish(true, v.error); };
       var finish = function (placeholder, err) {
         if (settled) return; settled = true;
         clearTimeout(timer);
-        v.oncanplaythrough = null; v.onerror = null;
+        v.oncanplaythrough = null; v.removeEventListener('error', failed);
         if (placeholder) { self.reportMissing(src, err); self.finalePlaceholder = true; }
         var d = (!placeholder && isFinite(v.duration) && v.duration > 0) ? v.duration : fallbackDur;
         self.finaleDuration = d;
@@ -272,7 +273,8 @@
         // Slow disk: accept partially buffered media if it can at least start.
         if (v.readyState >= 2) finish(false); else finish(true, new Error('preload timeout'));
       }, 15000);
-      v.onerror = function () { finish(true, v.error); };
+      // A listener, because starting the waiting clip clears v.onerror.
+      v.addEventListener('error', failed);
       v.oncanplaythrough = function () { finish(false); };
       v.preload = 'auto';
       v.loop = false;
