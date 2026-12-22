@@ -5,6 +5,7 @@
  * localhost is a secure context, so the browser allows camera access without
  * HTTPS. Camera frames never leave the browser.
  *
+ *   node src/station/server.js --role left --coordinator auto
  *   node src/station/server.js --role left --coordinator ws://192.168.0.10:8080
  */
 const http = require('http');
@@ -13,6 +14,7 @@ const fs = require('fs');
 const P = require('../../public/shared/protocol.js');
 const { ROOT, loadConfig, parseArgs } = require('../shared/config.js');
 const { createStatic } = require('../shared/static.js');
+const { attachRelay } = require('./relay.js');
 
 function mediaPaths(stationCfg) {
   const list = [];
@@ -41,6 +43,7 @@ function startStationServer(options = {}) {
   if (!P.isRole(role)) throw new Error('role must be one of ' + P.ROLES.join(', '));
   const port = options.port != null ? options.port : (cfg.stationServer.port || 8081);
   const coordinatorUrl = options.coordinator || cfg.stationServer.defaultCoordinatorUrl;
+  const auto = coordinatorUrl === 'auto';
   const mediaRoot = path.resolve(options.mediaDir || path.join(ROOT, 'media'));
   const quiet = !!options.quiet;
   const log = (...a) => { if (!quiet) console.log(new Date().toISOString(), '[station:' + role + ']', ...a); };
@@ -65,7 +68,7 @@ function startStationServer(options = {}) {
       // Station role / coordinator can be overridden in the page URL (?role=&coordinator=)
       const body = {
         role,
-        coordinatorUrl,
+        coordinatorUrl: auto ? 'ws://localhost:' + server.address().port : coordinatorUrl,
         station: cfg.stations[role],
         stations: cfg.stations,
         recognition: cfg.recognition,
@@ -87,6 +90,11 @@ function startStationServer(options = {}) {
     res.writeHead(404); res.end('Not found');
   });
 
+  const relay = auto ? attachRelay(server, {
+    udpPort: options.discoveryPort || cfg.coordinator.discoveryPort || cfg.coordinator.port,
+    targets: options.discoveryTargets, log
+  }) : null;
+
   return new Promise((resolve, reject) => {
     server.on('error', reject);
     // Bind to loopback only: the station UI is for the local browser.
@@ -95,7 +103,7 @@ function startStationServer(options = {}) {
       log('station UI: http://localhost:' + actual + '/  coordinator: ' + coordinatorUrl);
       const missing = checkMedia(cfg, role, mediaRoot).filter((m) => !m.exists);
       if (missing.length) log('WARNING missing media (placeholders will be shown):', missing.map((m) => m.src).join(', '));
-      resolve({ server, port: actual, close: () => new Promise((d) => server.close(() => d())) });
+      resolve({ server, port: actual, close: () => new Promise((d) => { if (relay) relay.close(); server.close(() => d()); }) });
     });
   });
 }

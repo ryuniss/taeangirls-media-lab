@@ -8,7 +8,7 @@
 
 ## 전시 리허설 다운로드
 
-[최신 실행 패키지 0.3 다운로드](https://github.com/ryuniss/taeangirls-media-lab/releases/download/v0.3.0-rehearsal/exhibition_offline.zip) · 얼굴 2초 감지, 별빛과 효과음 포함
+[최신 설치용 압축본 0.4 다운로드](https://github.com/ryuniss/taeangirls-media-lab/releases/download/v0.4.0-rehearsal/exhibition_offline.zip) · PC별 실행 파일, Node.js 포함, 인터넷 없이 실행
 
 [이전 버전과 Blender 원본 받기](https://github.com/ryuniss/taeangirls-media-lab/releases/tag/v0.2.0-rehearsal) · [설치 및 사용 안내](REHEARSAL.md)
 
@@ -17,7 +17,7 @@
 | exhibition_offline.zip | 실행 프로그램, 재생용 영상, 테스트 카드, 얼굴 감지 모델, 실행 모듈 |
 | delivery.zip | Blender 원본 12개, Full HD 영상 24개, 동작 미리보기 |
 
-전시 체험은 **exhibition_offline.zip**을 풀고 exhibition 폴더에서 `npm run dev`를 실행하세요. Node.js 22 이상과 Chrome이 필요합니다. GitHub의 Code 메뉴에서 받은 소스에는 영상이 빠져 있습니다. 소스로 개발하려면 실행 패키지의 media 폴더를 프로젝트에 복사하세요.
+전시 설치는 **exhibition_offline.zip**을 풀고 `설치 방법.html`을 따라 하세요. Chrome이 필요합니다. 한 대에서 세 화면을 시험하려면 Node.js 22 이상을 설치하고 폴더에서 `npm run dev`를 실행하세요. GitHub의 Code 메뉴에서 받은 소스에는 영상이 빠져 있습니다. 소스로 개발하려면 실행 패키지의 media 폴더를 프로젝트에 복사하세요.
 
 기본 설정은 얼굴 감지입니다. 카드로 테스트하려면 `http://localhost:8081/?mode=card`를 여세요. 카메라 화면은 기기 안에서 처리하며 저장하거나 전송하지 않습니다. 세 화면의 개별 재생이 끝나면 전체 영상을 동시에 재생하고 초기화합니다. 현재 개별 영상과 전체 영상은 리허설용입니다.
 
@@ -40,16 +40,21 @@ npm run test:browser   # optional: headless Chrome end-to-end (fake camera), nee
 ## Exhibition (three iMacs)
 ```bash
 node src/coordinator/server.js                                            # center iMac, LAN :8080
-node src/station/server.js --role left   --coordinator ws://<center-ip>:8080   # each iMac, localhost:8081
+node src/station/server.js --role left --coordinator auto                      # each iMac, localhost:8081
 ```
-or double-click `scripts/macos/start-station.command` (edit ROLE / COORDINATOR first) — it starts the
-servers with auto-restart and opens Chrome in kiosk mode with autoplay enabled.
+or double-click that iMac's `… 켜기.command`: it starts the servers with auto-restart and opens Chrome in kiosk
+mode with autoplay enabled. `auto` finds the center iMac by UDP broadcast on port 8080 and relays the page's
+WebSocket through the local station server; pass `ws://<center-ip>:8080` instead to use a fixed address.
+
+`bash scripts/build-package.sh <media-dir> <out.zip>` builds the offline package (committed files, media, runtime
+modules and Node.js for both Mac chip types).
 
 ## Architecture
 ```
 public/shared/      protocol.js · clock.js (offset estimation, drift correction) · stationMachine.js · recognizerCore.js
 src/coordinator/    core.js (authoritative state machine, deterministic) · server.js (HTTP + WebSocket /ws, admin UI)
-src/station/        server.js (localhost static/media server with HTTP Range, /config.json, /api/media-check)
+src/shared/         config.js · static.js · discovery.js (finds the coordinator on the LAN)
+src/station/        relay.js · server.js (localhost static/media server with HTTP Range, /config.json, /api/media-check)
 public/station/     index.html · station.js (runtime) · media.js (players, placeholders, finale sync) ·
                     recognizer.worker.js (OpenCV.js) · glb.js (optional three.js GLB) · calibrate.html
 public/admin/       admin dashboard
