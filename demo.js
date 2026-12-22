@@ -50,6 +50,29 @@ async function start(role){
  const inspect=createInspection({role,video:$('closeup'),src:src('inspect'),returnVideo:$('back'),returnSrc:src('return'),onError:fail});
  light.dataset.role=role;
  movie.src=src('movie');movie.onended=()=>fixed?again():leave();movie.onerror=fail;
+ // Keep the whole film in memory once it has arrived, so weak Wi-Fi cannot stall it.
+ // Until then it streams from the site. Never swapped while it is on screen.
+ // no-store: the player's paused preload locks the cached copy and would block this.
+ let film=null;
+ const useFilm=()=>{if(film&&movie.src!==film)movie.src=film;};
+ fetch(src('movie'),{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer();})
+  .then(async data=>{
+   const blob=new Blob([data],{type:'video/mp4'});
+   await blob.slice(-1).arrayBuffer(); // a full disk can leave an unreadable copy
+   film=URL.createObjectURL(blob);if(!playing)useFilm();
+  })
+  .catch(e=>console.warn('Film not kept in memory',e.message));
+ // Films play with their own sound. A browser that refuses sound before the
+ // first click still shows the film, and that click turns the sound on.
+ async function playFilm(){
+  movie.muted=false;
+  try{await movie.play();}
+  catch(e){
+   if(e.name!=='NotAllowedError')throw e;
+   movie.muted=true;await movie.play();
+  }
+ }
+ window.addEventListener('pointerdown',()=>{movie.muted=false;});
  let name='greeting',ready=false,busy=false,deadline=0,last=-1,seenAt=0,visible=false,playing=false,restUntil=0;
  let faceAt=-Infinity,pending=false;
  const clips=createClips({role,players:[$('idle'),$('idleNext')],order:IDLE_CLIPS,onEnded:advance,onError:fail});
@@ -72,7 +95,7 @@ async function start(role){
   show('greeting',()=>{
    inspect.clear();hold.reset();closer.clear();light.classList.remove('visible');
    movie.style.opacity='0';
-   setTimeout(()=>{movie.currentTime=0;$('back').currentTime=0;},300);
+   setTimeout(()=>{movie.currentTime=0;useFilm();$('back').currentTime=0;},300);
    deadline=0;seenAt=0;visible=false;playing=false;
    restUntil=performance.now()+4000; // let the greeting finish first
    requestAnimationFrame(tick);
@@ -135,7 +158,7 @@ async function start(role){
   if(cue==='done'){
    playing=true;light.classList.remove('visible');sound.success();
    showDialogue(role,'finale_movie','movie',0); // no caption over the film
-   movie.play().catch(fail);
+   playFilm().catch(fail);
    (function reveal(){
     if(finished)return;
     if(movie.currentTime>0)movie.style.opacity='1';else requestAnimationFrame(reveal);
