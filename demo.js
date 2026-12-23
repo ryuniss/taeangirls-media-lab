@@ -8,6 +8,14 @@ const FACE={maxDistanceCm:Number(new URLSearchParams(location.search).get('dista
 const pc=new URLSearchParams(location.search).get('pc');
 const fixed=['left','center','right'].includes(pc)?pc:null;
 if(fixed)document.body.classList.add('fixed');
+// The exhibition links also carry &room=<code>. Only screens opened with the same
+// code are joined (see group.js); without it each screen works on its own.
+const query=new URLSearchParams(location.search);
+const room=fixed&&query.get('room');
+// The films played are forgotten once nobody has been at any screen for this long.
+// Set on the center screen's link to change it: &empty=90 (seconds, 0 = never).
+const EMPTY_SEC=query.has('empty')?Number(query.get('empty'))||0:60;
+const INVITE_MS=8000; // how long the words on black stay
 const $=id=>document.getElementById(id);
 const cam=$('cam'), light=$('faceLight'), movie=$('movie');
 // Played in this order while nobody is recognised. `together` walks up to the
@@ -50,7 +58,7 @@ async function start(role){
  const inspect=createInspection({role,video:$('closeup'),src:src('inspect'),returnVideo:$('back'),returnSrc:src('return'),onError:fail});
  light.dataset.role=role;
  const filmSrc=src('movie')+'?v=3'; // raise v when a film is replaced
- movie.src=filmSrc;movie.onended=()=>fixed?again():leave();movie.onerror=fail;
+ movie.src=filmSrc;movie.onended=()=>fixed?afterFilm():leave();movie.onerror=fail;
  // Keep the whole film in memory once it has arrived, so weak Wi-Fi cannot stall it.
  // Until then it streams from the site. Never swapped while it is on screen.
  // no-store: the player's paused preload locks the cached copy and would block this.
@@ -75,12 +83,16 @@ async function start(role){
  }
  window.addEventListener('pointerdown',()=>{movie.muted=false;});
  let name='greeting',ready=false,busy=false,deadline=0,last=-1,seenAt=0,visible=false,playing=false,restUntil=0;
- let faceAt=-Infinity,pending=false;
+ let faceAt=-Infinity,pending=false,faceRun=0;
+ // Joined screens: '' while greeting or showing the film, then 'invite' or 'finale'.
+ let mode='',group=null,relay=null,inviteTimer=0,scheduled=null,finaleTimer=0,lostAt=0;
+ const finale=$('finale');
  const clips=createClips({role,players:[$('idle'),$('idleNext')],order:IDLE_CLIPS,onEnded:advance,onError:fail});
  function show(clip,shown){
   clips.play(clip,()=>{if(finished)return;name=clip;shown?.();});
  }
  function advance(){
+  if(mode==='finale')return show('waiting');
   if(inspect.active||playing)return;
   if(pending)return approach();
   const occupied=performance.now()-faceAt<EMPTY_MS;
@@ -93,7 +105,12 @@ async function start(role){
  // Wait for the next visitor without reloading, so the camera and sound stay on.
  // The last picture stays up until the greeting is ready to replace it.
  function again(){
+  clearTimeout(inviteTimer);clearInterval(finaleTimer);
+  mode='';scheduled=null;playing=true;
   show('greeting',()=>{
+   if(mode)return; // the finale became due meanwhile
+   document.body.classList.remove('curtain');
+   finale.pause();finale.style.opacity='0';finale.playbackRate=1;
    inspect.clear();hold.reset();closer.clear();light.classList.remove('visible');
    movie.style.opacity='0';
    setTimeout(()=>{movie.currentTime=0;useFilm();$('back').currentTime=0;},300);
@@ -102,6 +119,97 @@ async function start(role){
    requestAnimationFrame(tick);
   });
  }
+ // The film is over: count it, then name the friends whose films are still to come.
+ function afterFilm(){
+  group?.filmEnded();
+  const view=group?.view();
+  if(!view?.connected)return again();
+  if(view.phase!=='collect')return standBy();
+  const cue=inviteCue(role,view.done);
+  if(cue==='ready')return standBy();
+  mode='invite';
+  document.body.classList.add('curtain');
+  showDialogue(role,'waiting','',0,cue);
+  inviteTimer=setTimeout(again,INVITE_MS);
+ }
+ // The finale is due: keep the character waiting until all screens start together.
+ function standBy(){
+  if(mode==='finale')return;
+  clearTimeout(inviteTimer);
+  mode='finale';playing=true;pending=false;lostAt=0;
+  inspect.clear();hold.reset();closer.clear();light.classList.remove('visible');visible=false;
+  clips.front.playbackRate=1;
+  sound.follow('',clips.front);
+  show('waiting',()=>{
+   if(mode!=='finale')return;
+   movie.style.opacity='0';document.body.classList.remove('curtain');
+   showDialogue(role,'finale_ready','',0);
+  });
+  loadFinale();
+ }
+ let finaleBlob=null;
+ function loadFinale(){
+  finale.muted=true;finale.playbackRate=1;
+  const tell=()=>{if(mode==='finale')group.finaleReady(finale.duration||null);};
+  const url=finaleBlob||src('finale')+'?v=4'; // raise v when a finale film is replaced
+  if(!finale.src.endsWith(url))finale.src=url;
+  finale.currentTime=0;
+  if(finale.readyState>=3)tell();else finale.addEventListener('canplay',tell,{once:true});
+ }
+ function playFinale(startAt){
+  if(scheduled===startAt)return;
+  scheduled=startAt;
+  const passed=()=>(group.serverNow()-startAt)/1000;
+  const mine=()=>mode==='finale'&&scheduled===startAt;
+  const over=()=>{if(!mine())return;finale.onended=null;again();};
+  finale.onended=over;
+  (async function wait(){
+   if(!mine())return;
+   if(passed()<-.004)return passed()<-.3?setTimeout(wait,100):requestAnimationFrame(wait);
+   if(passed()>(finale.duration||20))return over();
+   if(passed()>.1)finale.currentTime=passed(); // joined late
+   finale.muted=role!=='center'; // the whole scene's sound comes from the middle
+   try{await finale.play();}
+   catch(e){if(e.name==='NotAllowedError'){finale.muted=true;await finale.play().catch(()=>{});}}
+   if(!mine())return;
+   finale.style.opacity='1';showDialogue(role,'finale_playing','',0);
+   clearInterval(finaleTimer);
+   finaleTimer=setInterval(()=>{
+    if(passed()>(finale.duration||20)+1)return over();
+    if(finale.paused||finale.seeking||finale.readyState<2)return;
+    const fix=MLClock.computeDriftCorrection(passed(),finale.currentTime,
+     role==='center'?{}:{gain:2,maxRateAdjust:.12}); // silent screens may catch up faster
+    if(fix.action==='seek')finale.currentTime=fix.to;else finale.playbackRate=fix.rate;
+    drift=fix.drift;
+   },400);
+  })();
+ }
+ let drift=null;
+ // Called whenever the leading screen has news or the connection comes or goes.
+ function onGroup(view){
+  if(finished||$('scene').hidden)return;
+  if(mode==='finale'){
+   if(view.connected)lostAt=0;else lostAt=lostAt||performance.now();
+   if(view.phase==='play'&&view.connected)playFinale(view.startAt);
+   // Called off, or cut off before a start time arrived: greet visitors again.
+   else if(scheduled===null&&(view.phase==='collect'||lostAt&&performance.now()-lostAt>15000))again();
+   else if(view.phase==='prepare'&&finale.readyState>=3)group.finaleReady(finale.duration||null);
+  }else if(view.connected&&view.phase!=='collect'&&(!playing||mode==='invite'))standBy();
+ }
+ async function joinScreens(){
+  if(!window.isSecureContext)return;
+  document.fonts.load('300 40px "Noto Sans KR Light"','순희').catch(()=>{});
+  fetch(src('finale')+'?v=4').then(r=>r.ok?r.blob():null).then(b=>{if(b){finaleBlob=URL.createObjectURL(new Blob([b],{type:'video/mp4'}));if(mode!=='finale')finale.src=finaleBlob;}}).catch(()=>{});
+  let saved=null;
+  try{saved=JSON.parse(sessionStorage.getItem('mlRound'));}catch{}
+  let last='';
+  relay=await createRelay({room,onMessage:m=>{group?.receive(m);}});
+  group=createGroup({role,id:crypto.randomUUID(),emptySec:EMPTY_SEC,saved,send:m=>relay.send(m),onChange:v=>setTimeout(onGroup,0,v),
+   save:s=>{const t=JSON.stringify(s.boss);if(t!==last||s.at%5000<250){last=t;try{sessionStorage.setItem('mlRound',JSON.stringify(s));}catch{}}}});
+  setInterval(()=>{group.tick();onGroup(group.view());},200);
+ }
+ // Seen in the console with MLScreens(): is this screen joined, and what is it doing?
+ window.MLScreens=()=>({role,mode,playing,clip:name,cam:cam.readyState,relays:relay?.status(),...group?.view(),drift,clockOff:group?Math.round(group.serverNow()-performance.timeOrigin-performance.now()):null,finaleTime:finale.currentTime,finaleMuted:finale.muted,movieMuted:movie.muted,sound:sound.status()});
  try{
   stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640}},audio:false});
   if(fixed)stream.getVideoTracks()[0].onended=fail;
@@ -126,7 +234,10 @@ async function start(role){
   if(m.type!=='result')return;
   busy=false;
   const now=performance.now();
-  if(m.best?.ok||m.best?.far)faceAt=now;
+  if(m.best?.ok||m.best?.far){
+   faceAt=now;
+   if(++faceRun>1)group?.face(); // two in a row: a single false one is nobody
+  }else faceRun=0;
   if(playing || now<restUntil || (deadline && now>=deadline))return;
   if(!m.best?.ok || now-m.seq>450){closer.sample(!!m.best?.far,now,inspect.active);lost();return;}
   closer.clear();
@@ -143,6 +254,7 @@ async function start(role){
   light.classList.add('visible');
   if(ms>=2000){inspect.confirm(now);if(!fixed)release();}
  };
+ if(room)joinScreens().catch(e=>console.warn('Screens not joined',e.message));
  worker.postMessage({type:'init',options:{mode:'face',face:FACE}});
  timer=setInterval(()=>{
   if(!ready||busy||playing||cam.readyState<2||last===cam.currentTime)return;
@@ -152,12 +264,13 @@ async function start(role){
   busy=true;worker.postMessage({type:'frame',seq:performance.now(),imageData},[imageData.data.buffer]);
  },200);
  function tick(now){
-  if(finished)return;
+  if(finished||mode)return;
   if(fixed)$('soundHint').hidden=sound.status().state!=='suspended';
   if(visible && now-seenAt>450)lost();
   const cue=inspect.step(now);
   if(cue==='done'){
    playing=true;light.classList.remove('visible');sound.success();
+   group?.filmStarted();
    showDialogue(role,'finale_movie','movie',0); // no caption over the film
    playFilm().catch(fail);
    (function reveal(){
