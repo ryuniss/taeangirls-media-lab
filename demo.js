@@ -57,7 +57,7 @@ async function start(role){
  const fail=()=>leave(fixed?'잠깐만 기다려 줘. 금방 다시 올게!':'잠시 후 다시 눌러 줄래? 인터넷 연결도 확인해 줘.');
  const inspect=createInspection({role,video:$('closeup'),src:src('inspect'),returnVideo:$('back'),returnSrc:src('return'),onError:fail});
  light.dataset.role=role;
- const filmSrc=src('movie')+'?v=3'; // raise v when a film is replaced
+ const filmSrc=src('movie')+'?v=4'; // raise v when a film is replaced
  movie.src=filmSrc;movie.onended=()=>fixed?afterFilm():leave();movie.onerror=fail;
  // Keep the whole film in memory once it has arrived, so weak Wi-Fi cannot stall it.
  // Until then it streams from the site. Never swapped while it is on screen.
