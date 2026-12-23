@@ -42,6 +42,7 @@ async function faceDetector(cv) {
   const classifier = new cv.CascadeClassifier();
   if (!classifier.load('face.xml')) throw new Error('face model unavailable');
   const gray = new cv.Mat();
+  const tall = new cv.Mat();
   const faces = new cv.RectVector();
   const gate = MLRecognizerCore.createFaceGate(options.face);
   return {
@@ -50,15 +51,25 @@ async function faceDetector(cv) {
       try {
         cv.cvtColor(frame, gray, cv.COLOR_RGBA2GRAY);
         cv.equalizeHist(gray, gray);
-        classifier.detectMultiScale(gray, faces, 1.12, 5, 0, new cv.Size(44,44), new cv.Size(0,0));
+        // Smallest face worth finding: a little beyond the limit, for the "come closer" line.
+        const least = Math.max(24, Math.round(26 * Math.min(image.width, image.height) / ((options.face && options.face.maxDistanceCm || 150) * 1.25)));
         const boxes = [];
-        for (let i = 0; i < faces.size(); i++) boxes.push(faces.get(i));
+        const find = picture => {
+          classifier.detectMultiScale(picture, faces, 1.12, 4, 0, new cv.Size(least,least), new cv.Size(0,0));
+          for (let i = 0; i < faces.size(); i++) boxes.push(faces.get(i));
+        };
+        find(gray);
+        if (!boxes.length) {
+          // Seen from a low camera a face looks shorter: look again with the picture made taller.
+          cv.resize(gray, tall, new cv.Size(image.width, Math.round(image.height * 1.22)), 0, 0, cv.INTER_LINEAR);
+          find(tall);
+        }
         const {ok, far, distanceCm} = gate(boxes, image.width, image.height);
         return {best:{id:'face', ok, far, distanceCm, good:Number(ok), inliers:0}};
       } finally { frame.delete(); }
     },
     dispose() {
-      faces.delete(); gray.delete(); classifier.delete(); cv.FS_unlink('/face.xml');
+      faces.delete(); gray.delete(); tall.delete(); classifier.delete(); cv.FS_unlink('/face.xml');
     }
   };
 }
