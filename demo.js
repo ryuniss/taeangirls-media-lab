@@ -151,7 +151,7 @@ async function start(role){
  function loadFinale(){
   finale.muted=true;finale.playbackRate=1;
   const tell=()=>{if(mode==='finale')group.finaleReady(finale.duration||null);};
-  const url=finaleBlob||src('finale')+'?v=4'; // raise v when a finale film is replaced
+  const url=finaleBlob||src('finale')+'?v=5'; // raise v when a finale film is replaced
   if(!finale.src.endsWith(url))finale.src=url;
   finale.currentTime=0;
   if(finale.readyState>=3)tell();else finale.addEventListener('canplay',tell,{once:true});
@@ -199,7 +199,7 @@ async function start(role){
  async function joinScreens(){
   if(!window.isSecureContext)return;
   document.fonts.load('300 40px "Noto Sans KR Light"','순희').catch(()=>{});
-  fetch(src('finale')+'?v=4').then(r=>r.ok?r.blob():null).then(b=>{if(b){finaleBlob=URL.createObjectURL(new Blob([b],{type:'video/mp4'}));if(mode!=='finale')finale.src=finaleBlob;}}).catch(()=>{});
+  fetch(src('finale')+'?v=5').then(r=>r.ok?r.blob():null).then(b=>{if(b){finaleBlob=URL.createObjectURL(new Blob([b],{type:'video/mp4'}));if(mode!=='finale')finale.src=finaleBlob;}}).catch(()=>{});
   let saved=null;
   try{saved=JSON.parse(sessionStorage.getItem('mlRound'));}catch{}
   let last='';
