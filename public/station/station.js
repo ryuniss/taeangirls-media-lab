@@ -14,6 +14,7 @@
   var ensemble = false;
   var playedSlot = -1;
   var scheduledCue = null;
+  var curtainTimer = null;
   var sound;
   var lastFaceSeen=true, faceHold = window.createFaceHold(), faceMs = 0, capturedAt, frameTime;
   var closer = window.createCloserPrompt();
@@ -92,6 +93,14 @@
     switch (fx.type) {
       case 'play_animation':
         scheduledCue = null;
+        clearTimeout(curtainTimer);
+        if (inviting() && !fx.behindCurtain) {
+          // The film's last picture fades to black first; the character changes unseen.
+          curtainTimer = setTimeout(function () {
+            if (ctx.state === S.WAITING) runEffect({ type: fx.type, name: fx.name, behindCurtain: true });
+          }, 1000);
+          break;
+        }
         if (inspection && fx.name === 'detecting') {
           media.prepareIndividual();
           inspection.begin(media.animVideo, (media.playback.kind || '').split(':')[1], detectUntil);
@@ -138,7 +147,13 @@
     }
   }
 
+  // Between a film and the next visitor: only words on black, naming the friends left.
+  function inviting() {
+    return ctx.state === S.WAITING && window.inviteCue(role, doneRoles) !== 'ready';
+  }
+
   function updateInstruction() {
+    document.body.classList.toggle('curtain', inviting());
     var cue = inspectionCue || (ctx.state === S.IDLE ? scheduledCue : null);
     var waitingForFace = ctx.state === S.IDLE || cue === 'retryCard';
     if (window.faceMode && waitingForFace && closer.active(performance.now())) cue = 'closer';

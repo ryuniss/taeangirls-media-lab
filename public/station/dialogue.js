@@ -61,11 +61,43 @@ window.createDialogue = function (stage) {
     }
   };
   for (const role of Object.keys(faceLines)) faceLines[role].closer = ['*조금 더', '가까이/*와 줘!'];
-  // After a film: send the visitor to the friends whose films have not played yet.
+  // After a film, on black: send the visitor to the friends whose films have not
+  // played yet. Screens stand left, center, right as the visitor sees them. An
+  // arrow with one head means the next screen, with two heads the one beyond it.
   const names = {left:'담지', center:'순희', right:'하루미'};
-  function invite(missing) {
-    const who = missing.map((r, i) => '*' + names[r] + (i < missing.length - 1 ? '랑' : '도'));
-    return [who.join('/') + '/만나고 와!', '셋이 모이면/*비밀 영상이/*열려!'];
+  const order = ['left','center','right'];
+  function arrow(steps) {
+    const far = Math.abs(steps) > 1, end = far ? 136 : 86;
+    const box = document.createElement('i');
+    box.className = steps < 0 ? 'to-left' : 'to-right';
+    box.dataset.steps = steps;
+    box.innerHTML = '<svg viewBox="0 0 ' + (end + 14) + ' 100" aria-hidden="true"><path d="M12 50H' + end +
+      'M' + (end - 34) + ' 16L' + end + ' 50L' + (end - 34) + ' 84' + (far ? 'M58 16L92 50L58 84' : '') + '"/></svg>';
+    return box;
+  }
+  function invite(role, missing) {
+    const page = document.createElement('div');
+    page.className = 'words invite';
+    const row = (cls, text) => {
+      const p = document.createElement('p');
+      p.className = cls;
+      p.textContent = text || '';
+      page.append(p);
+      return p;
+    };
+    // The middle screen points both ways on one line; an end screen lists its friends.
+    let line;
+    missing.forEach((r, i) => {
+      const steps = order.indexOf(r) - order.indexOf(role);
+      const friend = document.createElement('span');
+      friend.textContent = names[r] + (i < missing.length - 1 ? '랑' : '도');
+      if (steps < 0) friend.prepend(arrow(steps)); else friend.append(arrow(steps));
+      if (!line || role !== 'center') line = row('friends');
+      line.append(friend);
+    });
+    row('go', '만나고 와!');
+    row('secret', '셋이 모이면 비밀 영상이 열려!');
+    return page;
   }
   let last, lastTime = 0, idlePass = 1;
   function cue(state, kind, t) {
@@ -108,7 +140,8 @@ window.createDialogue = function (stage) {
     last = name;
     stage.dataset.role = role;
     stage.dataset.cue = name.split(':')[0];
-    const pair = name.startsWith('invite:') ? invite(name.slice(7).split(',')) : (window.faceMode && faceLines[role][name]) || lines[role][name];
+    const invited = name.startsWith('invite:') && invite(role, name.slice(7).split(','));
+    const pair = invited ? [...invited.children].map((p) => [...p.childNodes].map((n) => n.textContent).join(' ')) : (window.faceMode && faceLines[role][name]) || lines[role][name];
     if (!pair) {
       stage.removeAttribute('aria-label');
       const exiting = stage.lastElementChild;
@@ -120,9 +153,11 @@ window.createDialogue = function (stage) {
       return;
     }
     stage.setAttribute('aria-label', pair.join(' ').replaceAll('*','').replaceAll('/',' '));
-    const page = document.createElement('div');
-    page.className = 'words';
-    page.append(group(pair[0],'before',name),group(pair[1],'after',name));
+    const page = invited || document.createElement('div');
+    if (!invited) {
+      page.className = 'words';
+      page.append(group(pair[0],'before',name),group(pair[1],'after',name));
+    }
     const previous = stage.lastElementChild;
     if (previous) {
       previous.classList.add('leave');
