@@ -14,6 +14,7 @@ const DEFAULTS = {
   staleClientMs: 10000,
   proceedWithoutAllReady: true,
   maxShowingMs: 300000, // a film running longer than this no longer holds the finale back
+  emptyResetSec: 60, // nobody at any screen for this long: forget whose films have played (0 = never)
   maxPrepareRetries: 2,
   finaleDurationSec: 60,
   maxProcessedEvents: 2000
@@ -45,6 +46,7 @@ class CoordinatorCore {
     this.logger = opts.logger || (() => {});
     this.welcomeAt = this.now() + 1500;
     this.sessionId = opts.initialSessionId || Math.floor(this.now() / 1000); // unique across restarts
+    this.lastVisitor = this.now(); // when anyone was last at any screen
     this.phase = P.PHASES.COLLECTING;
     this.stations = {};
     for (const r of P.ROLES) this.stations[r] = freshStation();
@@ -131,6 +133,7 @@ class CoordinatorCore {
     if (clientId && s.clientId && clientId !== s.clientId) return; // an old socket closing after replacement
     if (!s.connected) return;
     s.connected = false;
+    this.lastVisitor = this.now(); // it may have someone in front of it
     this.log('station disconnected', { role });
     this.changed();
   }
@@ -145,6 +148,7 @@ class CoordinatorCore {
 
   status(role, status) {
     if (!P.isRole(role)) return;
+    if (typeof status.faceAgoMs === 'number') this.lastVisitor = Math.max(this.lastVisitor, this.now() - Math.max(0, status.faceAgoMs));
     this.stations[role].status = Object.assign({ at: this.now() }, status);
     this.seen(role);
     this.changed();
@@ -167,6 +171,7 @@ class CoordinatorCore {
       this.processedOrder.push(key);
       if (this.processedOrder.length > this.cfg.maxProcessedEvents) this.processed.delete(this.processedOrder.shift());
     }
+    this.lastVisitor = this.now();
     const s = this.stations[role];
     let accepted = false;
     switch (msg.kind) {
@@ -307,7 +312,16 @@ class CoordinatorCore {
       const s = this.stations[r];
       if (s.connected && now - s.lastSeen > this.cfg.staleClientMs) {
         s.connected = false; dirty = true;
+        this.lastVisitor = now;
         this.log('station timed out', { role: r });
+      }
+    }
+    if (this.phase === P.PHASES.COLLECTING) {
+      if (this.showing().length) this.lastVisitor = now;
+      const played = P.ROLES.some((r) => this.stations[r].individualDone);
+      if (played && this.cfg.emptyResetSec > 0 && now - this.lastVisitor >= this.cfg.emptyResetSec * 1000) {
+        this.reset('nobody-here');
+        return;
       }
     }
     if (this.phase === P.PHASES.PREPARING && this.showing().length) this.finale.readyDeadline = now + this.cfg.readyTimeoutMs;

@@ -256,3 +256,26 @@ test('screens learn whose film has played, and a new round clears it', () => {
   h.core.hello('center', { clientId: 'center-c', sessionId: h.core.sessionId });
   assert.deepStrictEqual(last(), { type: 'progress', sessionId: 2, done: [] });
 });
+
+test('the films are forgotten only once every screen has been empty for a minute', () => {
+  const h = setup(); h.connectAll();
+  const wait = (sec, seen) => { for (let i = 0; i < sec; i++) { h.clock.t += 1000; P.ROLES.forEach((r) => h.core.status(r, { faceAgoMs: r === seen ? 0 : null })); h.core.tick(); } };
+  wait(200); assert.strictEqual(h.core.sessionId, 1, 'nothing to forget');
+  h.ev('left', 'recognized'); wait(100); // a long film
+  h.ev('left', 'individual_done');
+  wait(50); wait(5, 'center'); wait(50); // the visitor walks over to the next screen
+  assert.strictEqual(h.core.stations.left.individualDone, true);
+  h.ev('center', 'recognized'); wait(100); h.ev('center', 'individual_done');
+  wait(59); assert.strictEqual(h.core.sessionId, 1);
+  wait(1); assert.strictEqual(h.core.sessionId, 2);
+  assert.ok(P.ROLES.every((r) => !h.core.stations[r].individualDone));
+});
+
+test('an empty room never interrupts the finale, and 0 turns the reset off', () => {
+  const h = setup({ emptyResetSec: 1, readyTimeoutMs: 60000 }); h.connectAll(); completeIndividuals(h);
+  h.clock.t += 5000; h.core.tick();
+  assert.strictEqual(h.core.phase, 'preparing');
+  const off = setup({ emptyResetSec: 0 }); off.connectAll(); off.ev('left', 'individual_done');
+  off.clock.t += 9999999; off.core.tick();
+  assert.strictEqual(off.core.sessionId, 1);
+});

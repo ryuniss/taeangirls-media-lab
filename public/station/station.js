@@ -34,6 +34,7 @@
   var ctx = M.initialContext();
   var clientId = P.makeId();
   var sessionId = null;
+  var faceAt = null; var faceRun = 0; // last time a face, near or far, was really there
   var doneRoles = []; // screens whose film has played this round
   var ws = null; var wsConnected = false; var reconnectDelay = 1000; var replaced = false;
   var outbox = [];
@@ -338,6 +339,7 @@
       rttMs: clock.estimate ? Math.round(clock.estimate.rtt) : null,
       playback: currentPlayback(),
       missingMedia: media ? Object.keys(media.missing) : [],
+      faceAgoMs: faceAt === null ? null : Math.round(performance.now() - faceAt),
       errors: errors.slice(-5),
       userAgent: navigator.userAgent
     } });
@@ -481,6 +483,9 @@
     if (m.error) { logError('recognizer: ' + m.error); return; }
     if (m.skipped || !scanning || !M.isScanning(ctx.state)) return;
     lastResult = m.best; lastMs = m.ms;
+    // Two frames in a row, so a one-frame false detection is not a visitor.
+    faceRun = m.best && (m.best.ok || m.best.far) ? faceRun + 1 : 0;
+    if (faceRun >= 2) faceAt = performance.now();
     if (window.faceMode) {
       var now=performance.now();
       var seen=!!(m.best && m.best.ok && camera.state==='on' && now-capturedAt<=450);

@@ -6,7 +6,8 @@
     "startLeadMs": 3000,
     "finaleEndGraceMs": 5000,
     "staleClientMs": 10000,
-    "proceedWithoutAllReady": true
+    "proceedWithoutAllReady": true,
+    "emptyResetSec": 60
   },
   "stationServer": {
     "port": 8081,
