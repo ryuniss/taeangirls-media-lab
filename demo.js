@@ -15,7 +15,7 @@ const query=new URLSearchParams(location.search);
 const room=fixed&&(query.get('room')||'3b0d6b5062');
 // The films played are forgotten once nobody has been at any screen for this long.
 // Set on the center screen's link to change it: &empty=90 (seconds, 0 = never).
-const EMPTY_SEC=query.has('empty')?Number(query.get('empty'))||0:60;
+const EMPTY_SEC=query.has('empty')?Number(query.get('empty'))||0:120;
 const INVITE_MS=8000; // how long the words on black stay
 const LAST_PICTURE_SEC=3; // how long the finale's last picture stays before everything starts over
 const $=id=>document.getElementById(id);
@@ -153,7 +153,7 @@ async function start(role){
  function loadFinale(){
   finale.muted=true;finale.playbackRate=1;
   const tell=()=>{if(mode==='finale')group.finaleReady(finale.duration||null);};
-  const url=finaleBlob||src('finale')+'?v=7'; // raise v when a finale film is replaced
+  const url=finaleBlob||src('finale')+'?v=8'; // raise v when a finale film is replaced
   if(!finale.src.endsWith(url))finale.src=url;
   finale.currentTime=0;
   if(finale.readyState>=3)tell();else finale.addEventListener('canplay',tell,{once:true});
@@ -211,7 +211,7 @@ async function start(role){
  async function joinScreens(){
   if(!window.isSecureContext)return;
   document.fonts.load('300 40px "Noto Sans KR Light"','순희').catch(()=>{});
-  fetch(src('finale')+'?v=7').then(r=>r.ok?r.blob():null).then(b=>{if(b){finaleBlob=URL.createObjectURL(new Blob([b],{type:'video/mp4'}));if(mode!=='finale')finale.src=finaleBlob;}}).catch(()=>{});
+  fetch(src('finale')+'?v=8').then(r=>r.ok?r.blob():null).then(b=>{if(b){finaleBlob=URL.createObjectURL(new Blob([b],{type:'video/mp4'}));if(mode!=='finale')finale.src=finaleBlob;}}).catch(()=>{});
   let saved=null;
   try{saved=JSON.parse(sessionStorage.getItem('mlRound'));}catch{}
   let last='';
