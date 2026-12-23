@@ -225,7 +225,7 @@ async function start(role){
  if(finished)return;
  show('greeting');
  const canvas=document.createElement('canvas'),g=canvas.getContext('2d',{willReadFrequently:true});
- canvas.width=480;canvas.height=Math.round(480*cam.videoHeight/cam.videoWidth);
+ canvas.width=320;canvas.height=Math.round(320*cam.videoHeight/cam.videoWidth);
  worker=new Worker('recognizer.worker.js?v=6');worker.onerror=fail;
  function lost(){
   hold.reset();light.classList.remove('visible');
@@ -244,7 +244,7 @@ async function start(role){
    if(++faceRun>1)group?.face(); // two in a row: a single false one is nobody
   }else faceRun=0;
   if(playing || now<restUntil || (deadline && now>=deadline))return;
-  if(!m.best?.ok || now-m.seq>450){closer.sample(!!m.best?.far,now,inspect.active);lost();return;}
+  if(!m.best?.ok || now-m.seq>800){closer.sample(!!m.best?.far,now,inspect.active);lost();return;}
   closer.clear();
   visible=true;seenAt=m.seq;
   if(!inspect.active){
@@ -271,7 +271,7 @@ async function start(role){
  function tick(now){
   if(finished||mode)return;
   if(fixed)$('soundHint').hidden=sound.status().state!=='suspended';
-  if(visible && now-seenAt>450)lost();
+  if(visible && now-seenAt>800)lost();
   const cue=inspect.step(now);
   if(cue==='done'){
    playing=true;light.classList.remove('visible');sound.success();
