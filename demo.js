@@ -17,6 +17,7 @@ const room=fixed&&(query.get('room')||'3b0d6b5062');
 // Set on the center screen's link to change it: &empty=90 (seconds, 0 = never).
 const EMPTY_SEC=query.has('empty')?Number(query.get('empty'))||0:60;
 const INVITE_MS=8000; // how long the words on black stay
+const LAST_PICTURE_SEC=3; // how long the finale's last picture stays before everything starts over
 const $=id=>document.getElementById(id);
 const cam=$('cam'), light=$('faceLight'), movie=$('movie');
 // Played in this order while nobody is recognised. `together` walks up to the
@@ -152,7 +153,7 @@ async function start(role){
  function loadFinale(){
   finale.muted=true;finale.playbackRate=1;
   const tell=()=>{if(mode==='finale')group.finaleReady(finale.duration||null);};
-  const url=finaleBlob||src('finale')+'?v=6'; // raise v when a finale film is replaced
+  const url=finaleBlob||src('finale')+'?v=7'; // raise v when a finale film is replaced
   if(!finale.src.endsWith(url))finale.src=url;
   finale.currentTime=0;
   if(finale.readyState>=3)tell();else finale.addEventListener('canplay',tell,{once:true});
@@ -162,12 +163,18 @@ async function start(role){
   scheduled=startAt;
   const passed=()=>(group.serverNow()-startAt)/1000;
   const mine=()=>mode==='finale'&&scheduled===startAt;
-  const over=()=>{if(!mine())return;finale.onended=null;again();};
+  // The last picture stays up; counted from the common start, so all screens leave it together.
+  const over=()=>{
+   if(!mine())return;
+   finale.onended=null;clearInterval(finaleTimer);
+   const left=(finale.duration||20)+LAST_PICTURE_SEC-passed();
+   setTimeout(()=>{if(mine())again();},Math.min(Math.max(left,0),LAST_PICTURE_SEC+1)*1000);
+  };
   finale.onended=over;
   (async function wait(){
    if(!mine())return;
    if(passed()<-.004)return passed()<-.3?setTimeout(wait,100):requestAnimationFrame(wait);
-   if(passed()>(finale.duration||20))return over();
+   if(passed()>(finale.duration||20))return again(); // far too late to join
    if(passed()>.1)finale.currentTime=passed(); // joined late
    finale.muted=false; // each film carries what is heard on its own side; the music is in the center one
    try{await finale.play();}
@@ -204,7 +211,7 @@ async function start(role){
  async function joinScreens(){
   if(!window.isSecureContext)return;
   document.fonts.load('300 40px "Noto Sans KR Light"','순희').catch(()=>{});
-  fetch(src('finale')+'?v=6').then(r=>r.ok?r.blob():null).then(b=>{if(b){finaleBlob=URL.createObjectURL(new Blob([b],{type:'video/mp4'}));if(mode!=='finale')finale.src=finaleBlob;}}).catch(()=>{});
+  fetch(src('finale')+'?v=7').then(r=>r.ok?r.blob():null).then(b=>{if(b){finaleBlob=URL.createObjectURL(new Blob([b],{type:'video/mp4'}));if(mode!=='finale')finale.src=finaleBlob;}}).catch(()=>{});
   let saved=null;
   try{saved=JSON.parse(sessionStorage.getItem('mlRound'));}catch{}
   let last='';
