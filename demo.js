@@ -15,7 +15,7 @@ const query=new URLSearchParams(location.search);
 const room=fixed&&(query.get('room')||'3b0d6b5062');
 // The films played are forgotten once nobody has been at any screen for this long.
 // Set on the center screen's link to change it: &empty=90 (seconds, 0 = never).
-const EMPTY_SEC=query.has('empty')?Number(query.get('empty'))||0:120;
+const EMPTY_SEC=query.has('empty')?Number(query.get('empty'))||0:60;
 const LOST_INVITE_MS=15000; // the words on black go away this long after the other screens are gone
 const LAST_PICTURE_SEC=3; // how long the finale's last picture stays before everything starts over
 const $=id=>document.getElementById(id);
