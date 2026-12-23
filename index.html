@@ -1,8 +1,8 @@
 <!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>나랑 눈 맞출래?</title><link rel="stylesheet" href="station.css?v=4">
+<title>나랑 눈 맞출래?</title><link rel="stylesheet" href="station.css?v=5">
 <style>
 body{cursor:default;background:#faf6f2;color:#443436;overflow:auto}
-main{min-height:100svh;display:grid;place-content:center;text-align:center;padding:24px;box-sizing:border-box}
+main{min-height:100vh;min-height:100svh;display:grid;place-content:center;text-align:center;padding:24px;box-sizing:border-box}
 h1{font-size:clamp(32px,5vw,74px);font-weight:400;margin:0 0 10px;letter-spacing:-.045em}
 p{font-size:clamp(16px,1.7vw,23px);margin:0;word-break:keep-all}
 nav{display:flex;gap:1.5vw;margin:5vh auto 3vh}
@@ -19,7 +19,7 @@ small{font:14px/1.6 system-ui;color:#705f61;word-break:keep-all}
 #closeup,#back{z-index:2}
 #movie,#finale{z-index:4;opacity:0;transition:opacity .25s}
 .fixed{overflow:hidden}
-.fixed :is(nav,#exit,.pick){display:none}
+.fixed nav,.fixed #exit,.fixed .pick{display:none}
 #soundHint{position:fixed;top:14px;left:14px;padding:10px 16px;z-index:5;border-radius:22px;background:#fffd;font-size:18px}
 #soundHint[hidden]{display:none}
 @media(max-width:640px){nav{flex-direction:column;gap:12px;margin:22px auto}nav button{display:flex;width:min(84vw,360px);align-items:center;padding:0;gap:24px}img{width:48%;aspect-ratio:1.55;margin:0}}
@@ -42,4 +42,6 @@ small{font:14px/1.6 system-ui;color:#705f61;word-break:keep-all}
 <div id="soundHint" hidden>화면을 한 번 누르면 소리가 켜져!</div></section>
 <video muted playsinline id="cam" style="position:fixed;width:1px;opacity:0;pointer-events:none"></video>
 <!-- Raise v when any of these change: browsers keep the old file for ten minutes, which can pair an old script with a new film. -->
-<script src="handoff.js?v=4"></script><script src="clips.js?v=4"></script><script src="inspect.js?v=7"></script><script src="dialogue.js?v=4"></script><script src="sound.js?v=4"></script><script src="clock.js?v=4"></script><script src="group.js?v=6"></script><script src="relay.js?v=4"></script><script src="demo.js?v=8"></script></html>
+<script src="handoff.js?v=4"></script><script src="clips.js?v=4"></script><script src="inspect.js?v=7"></script><script src="dialogue.js?v=5"></script><script src="sound.js?v=4"></script><script src="clock.js?v=4"></script><script src="group.js?v=6"></script><script src="relay.js?v=5"></script><script src="demo.js?v=9"></script>
+<script>/* Plain old JavaScript: says so when the browser is too old for the scripts above. */
+if(!window.MLStarted){document.querySelector('nav').style.display='none';document.querySelector('#msg').textContent='이 브라우저는 오래돼서 열 수 없어. Chrome으로 열어 줘!';}</script></html>

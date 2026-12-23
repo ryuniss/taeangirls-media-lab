@@ -5,8 +5,9 @@ window.faceMode=true;
 const FACE={maxDistanceCm:Number(new URLSearchParams(location.search).get('distance'))||150,centerWidth:.5};
 // One link per computer: ?pc=left, ?pc=center or ?pc=right skips the picker and
 // keeps that character on screen, visitor after visitor. Works with ?distance=.
-const pc=new URLSearchParams(location.search).get('pc');
-const fixed=['left','center','right'].includes(pc)?pc:null;
+// Also /left/, /center/ and /right/, which lead here. Capitals and stray spaces do no harm.
+const named=/[?&#](?:pc=)?\W*(left|center|right)\b/i.exec((location.search+location.hash).replace(/%20|\+/g,' '));
+const fixed=named?named[1].toLowerCase():null;
 if(fixed)document.body.classList.add('fixed');
 // Screens opened with ?pc= are joined (see group.js). All use the exhibition's room
 // unless the link names another: add &room=test1 to try things without disturbing it.
@@ -208,7 +209,7 @@ async function start(role){
   try{saved=JSON.parse(sessionStorage.getItem('mlRound'));}catch{}
   let last='';
   relay=await createRelay({room,onMessage:m=>{group?.receive(m);}});
-  group=createGroup({role,id:crypto.randomUUID(),emptySec:EMPTY_SEC,saved,send:m=>relay.send(m),onChange:v=>setTimeout(onGroup,0,v),
+  group=createGroup({role,id:randomId(),emptySec:EMPTY_SEC,saved,send:m=>relay.send(m),onChange:v=>setTimeout(onGroup,0,v),
    save:s=>{const t=JSON.stringify(s.boss);if(t!==last||s.at%5000<250){last=t;try{sessionStorage.setItem('mlRound',JSON.stringify(s));}catch{}}}});
   // A page in a background tab leaves its place to one that is on show.
   setInterval(()=>{if(document.hidden)return;group.tick();onGroup(group.view());},200);
@@ -294,4 +295,5 @@ async function start(role){
  }
  requestAnimationFrame(tick);
 }
+window.MLStarted=true; // see the end of index.html
 if(fixed)start(fixed);

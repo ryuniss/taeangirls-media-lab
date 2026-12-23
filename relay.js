@@ -3,6 +3,8 @@
 // are encrypted with the room code from the exhibition link: without that link
 // nobody can read them or join. No picture, sound or face data is ever sent.
 'use strict';
+// Random name for a page; crypto.randomUUID is missing before Safari 15.4.
+window.randomId = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
 window.createRelay = async function ({room, onMessage, urls}) {
   urls = urls || window.RELAYS || ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
   const text = new TextEncoder(), hash = s => crypto.subtle.digest('SHA-256', text.encode(s));
@@ -25,7 +27,7 @@ window.createRelay = async function ({room, onMessage, urls}) {
       ws.binaryType = 'arraybuffer';
       heard = performance.now();
       const mine = ws;
-      ws.onopen = () => ws.send(packet(0x10, str('MQTT'), [4, 2, 0, 40], str('ml' + crypto.randomUUID().replace(/-/g, '').slice(0, 20))));
+      ws.onopen = () => ws.send(packet(0x10, str('MQTT'), [4, 2, 0, 40], str('ml' + randomId().slice(0, 20))));
       ws.onmessage = e => { if (mine === ws) { heard = performance.now(); inbox = join(inbox, new Uint8Array(e.data)); read(); } };
       ws.onclose = () => { if (mine === ws) { ws = null; link.ready = false; again(); } };
     }
