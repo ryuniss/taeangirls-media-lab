@@ -16,7 +16,7 @@ const room=fixed&&(query.get('room')||'3b0d6b5062');
 // The films played are forgotten once nobody has been at any screen for this long.
 // Set on the center screen's link to change it: &empty=90 (seconds, 0 = never).
 const EMPTY_SEC=query.has('empty')?Number(query.get('empty'))||0:120;
-const INVITE_MS=8000; // how long the words on black stay
+const LOST_INVITE_MS=15000; // the words on black go away this long after the other screens are gone
 const LAST_PICTURE_SEC=3; // how long the finale's last picture stays before everything starts over
 const $=id=>document.getElementById(id);
 const cam=$('cam'), light=$('faceLight'), movie=$('movie');
@@ -87,7 +87,7 @@ async function start(role){
  let name='greeting',ready=false,busy=false,deadline=0,last=-1,seenAt=0,visible=false,playing=false,restUntil=0;
  let faceAt=-Infinity,pending=false,faceRun=0;
  // Joined screens: '' while greeting or showing the film, then 'invite' or 'finale'.
- let mode='',group=null,relay=null,inviteTimer=0,scheduled=null,finaleTimer=0,lostAt=0;
+ let mode='',group=null,relay=null,inviteRound=0,inviteText='',scheduled=null,finaleTimer=0,lostAt=0;
  const finale=$('finale');
  const clips=createClips({role,players:[$('idle'),$('idleNext')],order:IDLE_CLIPS,onEnded:advance,onError:fail});
  function show(clip,shown){
@@ -107,7 +107,7 @@ async function start(role){
  // Wait for the next visitor without reloading, so the camera and sound stay on.
  // The last picture stays up until the greeting is ready to replace it.
  function again(){
-  clearTimeout(inviteTimer);clearInterval(finaleTimer);
+  clearInterval(finaleTimer);
   mode='';scheduled=null;playing=true;
   show('greeting',()=>{
    if(mode)return; // the finale became due meanwhile
@@ -129,15 +129,27 @@ async function start(role){
   if(due(view))return standBy();
   const cue=inviteCue(role,view.done);
   if(cue==='ready')return standBy();
-  mode='invite';
+  mode='invite';inviteRound=view.round;inviteText=cue;lostAt=0;
   document.body.classList.add('curtain');
   showDialogue(role,'waiting','',0,cue);
-  inviteTimer=setTimeout(again,INVITE_MS);
+ }
+ // The words stay until the finale is due. They give way to the greeting when a new
+ // round begins (nobody was around for a while) or the other screens are out of reach.
+ function keepInviting(view){
+  if(due(view))return standBy();
+  if(!view.connected){
+   lostAt=lostAt||performance.now();
+   if(performance.now()-lostAt>LOST_INVITE_MS)again();
+   return;
+  }
+  lostAt=0;
+  if(view.round!==inviteRound)return again();
+  const cue=inviteCue(role,view.done);
+  if(cue!==inviteText&&cue!=='ready'){inviteText=cue;showDialogue(role,'waiting','',0,cue);}
  }
  // The finale is due: keep the character waiting until all screens start together.
  function standBy(){
   if(mode==='finale')return;
-  clearTimeout(inviteTimer);
   mode='finale';playing=true;pending=false;lostAt=0;
   inspect.clear();hold.reset();closer.clear();light.classList.remove('visible');visible=false;
   clips.front.playbackRate=1;
@@ -206,7 +218,8 @@ async function start(role){
    // Called off, or cut off before a start time arrived: greet visitors again.
    else if(scheduled===null&&(view.phase==='collect'||lostAt&&performance.now()-lostAt>15000))again();
    else if(view.phase==='prepare'&&finale.readyState>=3)group.finaleReady(finale.duration||null);
-  }else if(due(view)&&(!playing||mode==='invite'))standBy();
+  }else if(mode==='invite')keepInviting(view);
+  else if(due(view)&&!playing)standBy();
  }
  async function joinScreens(){
   if(!window.isSecureContext)return;
