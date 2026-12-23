@@ -8,10 +8,10 @@ const FACE={maxDistanceCm:Number(new URLSearchParams(location.search).get('dista
 const pc=new URLSearchParams(location.search).get('pc');
 const fixed=['left','center','right'].includes(pc)?pc:null;
 if(fixed)document.body.classList.add('fixed');
-// The exhibition links also carry &room=<code>. Only screens opened with the same
-// code are joined (see group.js); without it each screen works on its own.
+// Screens opened with ?pc= are joined (see group.js). All use the exhibition's room
+// unless the link names another: add &room=test1 to try things without disturbing it.
 const query=new URLSearchParams(location.search);
-const room=fixed&&query.get('room');
+const room=fixed&&(query.get('room')||'3b0d6b5062');
 // The films played are forgotten once nobody has been at any screen for this long.
 // Set on the center screen's link to change it: &empty=90 (seconds, 0 = never).
 const EMPTY_SEC=query.has('empty')?Number(query.get('empty'))||0:60;
@@ -210,7 +210,8 @@ async function start(role){
   relay=await createRelay({room,onMessage:m=>{group?.receive(m);}});
   group=createGroup({role,id:crypto.randomUUID(),emptySec:EMPTY_SEC,saved,send:m=>relay.send(m),onChange:v=>setTimeout(onGroup,0,v),
    save:s=>{const t=JSON.stringify(s.boss);if(t!==last||s.at%5000<250){last=t;try{sessionStorage.setItem('mlRound',JSON.stringify(s));}catch{}}}});
-  setInterval(()=>{group.tick();onGroup(group.view());},200);
+  // A page in a background tab leaves its place to one that is on show.
+  setInterval(()=>{if(document.hidden)return;group.tick();onGroup(group.view());},200);
  }
  // Seen in the console with MLScreens(): is this screen joined, and what is it doing?
  window.MLScreens=()=>({role,mode,playing,clip:name,cam:cam.readyState,relays:relay?.status(),...group?.view(),drift,clockOff:group?Math.round(group.serverNow()-performance.timeOrigin-performance.now()):null,finaleTime:finale.currentTime,finaleMuted:finale.muted,movieMuted:movie.muted,sound:sound.status()});

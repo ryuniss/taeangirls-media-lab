@@ -23,7 +23,8 @@
       while (list[0].at < at - 240000) list.shift();
       return Math.min(...list.map(x => x.value));
     }
-    const born = now(), seen = {}, peers = {}, echo = {};
+    let born = now(), lastTick = born;
+    const seen = {}, peers = {}, echo = {};
     let n = 0, activeAt = null, lastSent = -Infinity, lead = null, leadAt = -Infinity;
     const me = {doneRound:null, busy:false, readyRound:null, faceAt:null, finaleSec:null};
     // Leader only.
@@ -112,6 +113,9 @@
     let rival = -Infinity, wasConnected = false;
     function tick() {
       const t = now();
+      // Back from sleep or a background tab: someone else may have this place now.
+      if (t - lastTick > LOST_MS) { activeAt = null; lead = null; boss = null; born = t; }
+      lastTick = t;
       if (activeAt === null && t - born > LISTEN_MS && t - rival > LOST_MS) { activeAt = t; lastSent = -Infinity; }
       runLead();
       if (connected() !== wasConnected) { wasConnected = !wasConnected; onChange(view()); }
