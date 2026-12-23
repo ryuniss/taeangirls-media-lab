@@ -1,13 +1,15 @@
+/* --u is 1% of the visible 16:9 frame. Written without newer units and shorthands so that older Safari lays it out too. */
+:root{--u:min(1vw,1.777778vh)}
 @font-face{font-family:Jua;src:url("./Jua-Regular.ttf") format("truetype");font-display:swap;font-weight:100 900}
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #000; overflow: hidden; cursor: none;
   font-family: "Jua", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif; color: #fff; }
 body.debug-on { cursor: default; }
-#stage { position: fixed; inset: 0; background: #000; }
-.layer { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+#stage { position: fixed; top:0; right:0; bottom:0; left:0; background: #000; }
+.layer { position: absolute; top:0; right:0; bottom:0; left:0; width: 100%; height: 100%; object-fit: contain; background: #000; }
 #mainVideo.finale { object-fit: fill; } /* each segment is exactly 1920x1080; fill avoids letterbox mismatch */
 .hidden { display: none !important; }
 
-.overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.85); display: flex; align-items: center; justify-content: center; text-align: center; cursor: pointer; z-index: 20; }
+.overlay { position: fixed; top:0; right:0; bottom:0; left:0; background: rgba(0,0,0,0.85); display: flex; align-items: center; justify-content: center; text-align: center; cursor: pointer; z-index: 20; }
 .overlay .big { font-size: 3vw; margin: 0 0 0.5em; }
 .overlay .small { font-size: 1.2vw; opacity: 0.7; }
 
@@ -19,29 +21,29 @@ body.debug-on { cursor: default; }
 .debug .keys { opacity: 0.6; margin: 6px 0 0; }
 /* Keep all positions relative to the visible 16:9 frame, even with letterboxing. */
 .instruction {
-  position:fixed; inset:0; margin:auto; width:min(100vw,177.77778vh);
-  aspect-ratio:16/9; container-type:inline-size; pointer-events:none;
+  position:fixed; top:0; right:0; bottom:0; left:0; margin:auto; width:min(100vw,177.77778vh);
+  height:min(56.25vw,100vh); pointer-events:none;
   font-family:Jua,"Apple SD Gothic Neo",sans-serif; font-synthesis:none;
   --ink:#493730; --accent:#b7431f; --entrance:lift; --speed:.48s;
 }
 [data-role=center] { --ink:#44313c; --accent:#a82e58; --entrance:reveal; --speed:.69s }
 [data-role=right] { --ink:#292f45; --accent:#4145a3; --entrance:slide; --speed:.52s }
-.words { position:absolute; inset:0; color:var(--ink); transition:opacity .16s, translate .16s }
-.words.leave { opacity:0; translate:0 -.42cqw }
+.words { position:absolute; top:0; right:0; bottom:0; left:0; color:var(--ink); transition:opacity .16s, translate .16s }
+.words.leave { opacity:0; translate:0 calc(-.42 * var(--u)) }
 .words > div { position:absolute; white-space:nowrap; line-height:1.16; letter-spacing:-.035em; transform:translate(-50%,-50%) }
 .before { left:17%; top:40% }
 .after { left:83%; top:54% }
 .words span {
-  display:block; font-size:min(4.08cqw,var(--limit)); letter-spacing:-.032em;
+  display:block; font-size:min(calc(4.08 * var(--u)),var(--limit)); letter-spacing:-.032em;
   animation:var(--entrance) var(--speed) cubic-bezier(.19,.76,.19,1) both;
 }
-.words .key { font-size:min(7.6cqw,var(--limit)); letter-spacing:-.047em; color:var(--accent); line-height:1.12 }
+.words .key { font-size:min(calc(7.6 * var(--u)),var(--limit)); letter-spacing:-.047em; color:var(--accent); line-height:1.12 }
 .words small { font-size:.63em; letter-spacing:-.03em; color:var(--ink); margin-left:.035em }
 [data-cue=hello] .before {left:18.5%;top:36%}
-[data-cue=hello] .before .key { font-size:7.75cqw; color:var(--ink) }
+[data-cue=hello] .before .key { font-size:calc(7.75 * var(--u)); color:var(--ink) }
 [data-cue=hello] .after {left:81%;top:51%}
-[data-cue=hello] .after .key { font-size:8.35cqw; line-height:1.09; margin:.026em 0 .04em -.028em }
-[data-cue=hello] .after span:last-child {font-size:4.52cqw}
+[data-cue=hello] .after .key { font-size:calc(8.35 * var(--u)); line-height:1.09; margin:.026em 0 .04em -.028em }
+[data-cue=hello] .after span:last-child {font-size:calc(4.52 * var(--u))}
 [data-cue=close] .before {left:15.9%;top:25%}
 [data-cue=close] .after {top:68%;left:84%}
 [data-cue=close] .before .key {margin:.035em 0}
@@ -51,23 +53,23 @@ body.debug-on { cursor: default; }
 [data-cue=hold] .before, [data-cue=detecting] .before {top:44%}
 [data-cue=hold] .after, [data-cue=detecting] .after {top:46%}
 [data-cue=detecting] .words span {animation-duration:.22s}
-@keyframes lift {from {opacity:0;translate:0 1.2cqw} 72% {translate:0 -.11cqw} to {opacity:1;translate:0 0}}
-@keyframes reveal {from {opacity:0;translate:0 .65cqw} to {opacity:1;translate:0 0}}
-@keyframes slide {from {opacity:0;translate:.95cqw .3cqw} to {opacity:1;translate:0 0}}
+@keyframes lift {from {opacity:0;translate:0 calc(1.2 * var(--u))} 72% {translate:0 calc(-.11 * var(--u))} to {opacity:1;translate:0 0}}
+@keyframes reveal {from {opacity:0;translate:0 calc(.65 * var(--u))} to {opacity:1;translate:0 0}}
+@keyframes slide {from {opacity:0;translate:calc(.95 * var(--u)) calc(.3 * var(--u))} to {opacity:1;translate:0 0}}
 .notice,.offline { position:fixed; top:4%; left:50%; translate:-50%; font-size:2vw; color:#493049; text-align:center }
 body:has(.notice:not(.hidden)) :is(.instruction,.offline) {visibility:hidden}
 @media (prefers-reduced-motion:reduce) { .words, .words * {animation:none!important; transition:none!important} }
 
 [data-cue=looking] .before,[data-cue=retryCard] .before {left:12%;top:28%}
 [data-cue=looking] .after,[data-cue=retryCard] .after {left:88%;top:66%}
-[data-cue=looking] span,[data-cue=retryCard] span {font-size:min(4.1cqw,var(--limit))}
-[data-cue=looking] .key,[data-cue=retryCard] .key {font-size:min(4.7cqw,var(--limit))}
+[data-cue=looking] span,[data-cue=retryCard] span {font-size:min(calc(4.1 * var(--u)),var(--limit))}
+[data-cue=looking] .key,[data-cue=retryCard] .key {font-size:min(calc(4.7 * var(--u)),var(--limit))}
 .instruction {z-index:2}
 .notice,.offline {z-index:3}
 
 #faceLight {
-  position:fixed; inset:0; margin:auto; width:min(100vw,177.77778vh);
-  aspect-ratio:16/9; pointer-events:none; z-index:2;
+  position:fixed; top:0; right:0; bottom:0; left:0; margin:auto; width:min(100vw,177.77778vh);
+  height:min(56.25vw,100vh); pointer-events:none; z-index:2;
   color:var(--accent,#b7431f); opacity:0; transition:opacity .12s;
 }
 #faceLight {--x:23%; --y:74%; --light:#ff9e35}
@@ -77,7 +79,7 @@ body:has(.notice:not(.hidden)) :is(.instruction,.offline) {visibility:hidden}
 #faceLight i {
   --side:1; --dx:0%; --dy:0%; --size:1.6%; --wait:0s;
   position:absolute; left:calc(50% + var(--side) * (var(--x) + var(--dx)));
-  top:calc(var(--y) - var(--dy)); width:var(--size); aspect-ratio:1;
+  top:calc(var(--y) - var(--dy)); width:var(--size); height:calc(var(--size) * 1.777778);
   translate:-50% -50%; scale:.42; opacity:.36;
   filter:drop-shadow(0 0 .19vw var(--light)) drop-shadow(0 0 .39vw var(--light));
 }
@@ -87,7 +89,7 @@ body:has(.notice:not(.hidden)) :is(.instruction,.offline) {visibility:hidden}
 #faceLight i:nth-child(n+7) {--dx:8.2%;--dy:21.6%;--wait:1.2s;--size:1.9%}
 #faceLight i:nth-child(n+9) {--dx:8.5%;--dy:31%;--wait:1.6s;--size:2.35%}
 #faceLight i::before {
-  content:""; position:absolute; inset:0; background:white;
+  content:""; position:absolute; top:0; right:0; bottom:0; left:0; background:white;
   clip-path:polygon(50% 0,60% 31%,69% 40%,100% 50%,69% 60%,60% 69%,50% 100%,40% 69%,31% 60%,0 50%,31% 40%,40% 31%);
 }
 #faceLight.visible i {animation:faceTwinkle .39s var(--wait) ease-out forwards}
@@ -100,16 +102,16 @@ body:has(.notice:not(.hidden)) :is(.instruction,.offline) {visibility:hidden}
 
 @font-face{font-family:"Noto Sans KR Light";src:url("./NotoSansKR-Light.ttf") format("truetype");font-display:block}
 /* After a film: the picture fades to black and only the invitation shows. */
-#curtain {position:fixed; inset:0; z-index:5; background:#000; opacity:0; transition:opacity .6s; pointer-events:none}
+#curtain {position:fixed; top:0; right:0; bottom:0; left:0; z-index:5; background:#000; opacity:0; transition:opacity .6s; pointer-events:none}
 .curtain #curtain {opacity:1; transition-duration:.9s}
 .invite {display:flex; flex-direction:column; align-items:center; justify-content:center; color:#fff; text-align:center; line-height:1.5; font-family:"Noto Sans KR Light","Apple SD Gothic Neo",sans-serif; font-weight:300; --light:#ff9e35}
 [data-role=center] .invite {--light:#ee779a}
 [data-role=right] .invite {--light:#8b8af8}
 .invite p {margin:0; white-space:nowrap; animation:reveal .7s .9s ease-out both}
-.invite .friends {display:flex; gap:5cqw; font-size:4.4cqw}
+.invite .friends {display:flex; gap:calc(5 * var(--u)); font-size:calc(4.4 * var(--u))}
 .invite .friends span {display:inline-flex; align-items:center; gap:.42em; font-size:inherit; letter-spacing:-.01em; animation:none}
-.invite .go {font-size:3cqw; margin-top:.2em; animation-delay:1.1s}
-.invite .secret {font-size:2.5cqw; margin-top:1.7em; color:var(--light); animation-delay:1.7s}
+.invite .go {font-size:calc(3 * var(--u)); margin-top:.2em; animation-delay:1.1s}
+.invite .secret {font-size:calc(2.5 * var(--u)); margin-top:1.7em; color:var(--light); animation-delay:1.7s}
 .invite i {display:block; height:.6em; color:var(--light); animation:nudgeRight 1.1s 1.6s ease-in-out infinite}
 .invite i.to-left {animation-name:nudgeLeft}
 .invite svg {display:block; height:100%; width:auto; fill:none; stroke:currentColor; stroke-width:7; stroke-linecap:round; stroke-linejoin:round}

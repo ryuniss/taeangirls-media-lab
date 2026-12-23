@@ -122,7 +122,7 @@ window.createDialogue = function (stage) {
       const word = part.replace(/^\*/, '');
       if (strong) line.className = 'key';
       const units = [...word].reduce((n, c) => n + (/^[!? ]$/.test(c) ? .45 : 1), 0);
-      line.style.setProperty('--limit', 21.6 / units + 'cqw');
+      line.style.setProperty('--limit', 'calc(' + 21.6 / units + ' * var(--u))');
       line.style.animationDelay = (delay + index * 80) + 'ms';
       if (strong && /[를이은에을]$/.test(word)) {
         const particle = document.createElement('small');
