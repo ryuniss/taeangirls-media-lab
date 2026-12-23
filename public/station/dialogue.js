@@ -61,6 +61,12 @@ window.createDialogue = function (stage) {
     }
   };
   for (const role of Object.keys(faceLines)) faceLines[role].closer = ['*조금 더', '가까이/*와 줘!'];
+  // After a film: send the visitor to the friends whose films have not played yet.
+  const names = {left:'담지', center:'순희', right:'하루미'};
+  function invite(missing) {
+    const who = missing.map((r, i) => '*' + names[r] + (i < missing.length - 1 ? '랑' : '도'));
+    return [who.join('/') + '/만나고 와!', '셋이 모이면/*비밀 영상이/*열려!'];
+  }
   let last, lastTime = 0, idlePass = 1;
   function cue(state, kind, t) {
     if (state.startsWith('finale_')) return ['finale_loading','finale_ready'].includes(state) ? 'ready' : '';
@@ -101,8 +107,8 @@ window.createDialogue = function (stage) {
     if (last === name) return;
     last = name;
     stage.dataset.role = role;
-    stage.dataset.cue = name;
-    const pair = (window.faceMode && faceLines[role][name]) || lines[role][name];
+    stage.dataset.cue = name.split(':')[0];
+    const pair = name.startsWith('invite:') ? invite(name.slice(7).split(',')) : (window.faceMode && faceLines[role][name]) || lines[role][name];
     if (!pair) {
       stage.removeAttribute('aria-label');
       const exiting = stage.lastElementChild;
@@ -125,5 +131,11 @@ window.createDialogue = function (stage) {
     }
     stage.appendChild(page);
   };
+};
+// Nearest screen first; with everyone done the finale is about to start.
+window.inviteCue = function (role, done) {
+  const near = {left:['center','right'], center:['left','right'], right:['center','left']}[role];
+  const missing = near.filter((r) => !done.includes(r));
+  return missing.length ? 'invite:' + missing : 'ready';
 };
 window.showDialogue = window.createDialogue(document.getElementById('instruction'));

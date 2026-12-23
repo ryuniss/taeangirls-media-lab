@@ -243,3 +243,16 @@ test('a screen that vanishes mid-film does not block the finale', () => {
   h.clock.t += 5000; h.core.tick();
   assert.strictEqual(h.core.phase, 'scheduled');
 });
+
+test('screens learn whose film has played, and a new round clears it', () => {
+  const h = setup(); h.connectAll();
+  const last = () => h.broadcasts.filter((m) => m.type === 'progress').pop();
+  assert.deepStrictEqual(last().done, []);
+  h.ev('left', 'recognized'); h.ev('left', 'individual_done');
+  assert.deepStrictEqual(last(), { type: 'progress', sessionId: 1, done: ['left'] });
+  h.ev('right', 'recognized'); h.ev('right', 'individual_done');
+  assert.deepStrictEqual(last().done, ['left', 'right']);
+  h.core.admin({ type: 'admin_reset' });
+  h.core.hello('center', { clientId: 'center-c', sessionId: h.core.sessionId });
+  assert.deepStrictEqual(last(), { type: 'progress', sessionId: 2, done: [] });
+});

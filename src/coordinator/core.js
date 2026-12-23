@@ -111,6 +111,7 @@ class CoordinatorCore {
       if (msg.progress.individualDone) { s.recognized = true; s.individualDone = true; }
     }
 
+    this.sendProgress();
     s.showingSince = msg.sessionId === this.sessionId && msg.progress && msg.progress.showing ? (s.showingSince || this.now()) : null;
 
     if (this.phase === P.PHASES.PREPARING) {
@@ -181,6 +182,7 @@ class CoordinatorCore {
         if (this.phase === P.PHASES.COLLECTING && !s.individualDone) {
           s.recognized = true; s.individualDone = true; accepted = true;
           this.log('individual video done', { role });
+          this.sendProgress();
           this.maybeStartFinale();
         }
         break;
@@ -216,6 +218,11 @@ class CoordinatorCore {
     if (!P.ROLES.every((r) => this.stations[r].individualDone)) return false;
     this.prepareFinale('all-individual-done');
     return true;
+  }
+
+  /** Tells every screen whose film has played, so characters can send visitors to the others. */
+  sendProgress() {
+    this.broadcast({ type: P.S2C.PROGRESS, sessionId: this.sessionId, done: P.ROLES.filter((r) => this.stations[r].individualDone) });
   }
 
   /** Screens in the middle of a visitor's film; they join when it ends. */

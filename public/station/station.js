@@ -33,6 +33,7 @@
   var ctx = M.initialContext();
   var clientId = P.makeId();
   var sessionId = null;
+  var doneRoles = []; // screens whose film has played this round
   var ws = null; var wsConnected = false; var reconnectDelay = 1000; var replaced = false;
   var outbox = [];
   var errors = [];
@@ -141,6 +142,7 @@
     var cue = inspectionCue || (ctx.state === S.IDLE ? scheduledCue : null);
     var waitingForFace = ctx.state === S.IDLE || cue === 'retryCard';
     if (window.faceMode && waitingForFace && closer.active(performance.now())) cue = 'closer';
+    if (ctx.state === S.WAITING) cue = window.inviteCue(role, doneRoles);
     window.showDialogue(role, ctx.state, media.playback.kind, media.animVideo.currentTime || 0, cue);
   }
 
@@ -276,8 +278,11 @@
         break;
       case P.S2C.RESET:
         welcomeAt = msg.welcomeAt; playedSlot = -1;
-        sessionId = msg.sessionId; outbox = [];
+        sessionId = msg.sessionId; outbox = []; doneRoles = [];
         dispatch({ type: E.RESET });
+        break;
+      case P.S2C.PROGRESS:
+        if (msg.sessionId === sessionId) doneRoles = msg.done || [];
         break;
       case P.S2C.TRIGGER:
         if (msg.sessionId === sessionId) dispatch({ type: E.TRIGGER, source: msg.source || 'admin' });

@@ -34,6 +34,7 @@
     FINALE_PREPARE: 'finale_prepare', // { sessionId }
     FINALE_START: 'finale_start',     // { sessionId, startAt }
     RESET: 'reset',            // { sessionId }
+    PROGRESS: 'progress',      // { sessionId, done:[roles whose film has played] }
     REPLACED: 'replaced',      // another client took over this role
     STATE: 'state'             // full snapshot (admin)
   };
