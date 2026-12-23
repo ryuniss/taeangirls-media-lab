@@ -95,11 +95,11 @@ window.createFaceHold = function () {
   return {
     reset,
     sample(ok, captured, eligibleAt, now) {
-      if (!ok || eligibleAt==null || captured<eligibleAt || now-captured>450) {
+      if (!ok || eligibleAt==null || captured<eligibleAt || now-captured>800) {
         reset();
         return 0;
       }
-      if (last==null || captured-last>450 || captured<=last) first=captured;
+      if (last==null || captured-last>800 || captured<=last) first=captured;
       last=captured;
       return Math.min(2000,last-first);
     }
