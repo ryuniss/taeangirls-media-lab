@@ -2,7 +2,7 @@
 window.faceMode=true;
 // Visitors further than this (estimated from face size) are asked to come closer.
 // Try another value without editing: add ?distance=90 to the address.
-const FACE={maxDistanceCm:Number(new URLSearchParams(location.search).get('distance'))||70,centerWidth:.5};
+const FACE={maxDistanceCm:Number(new URLSearchParams(location.search).get('distance'))||150,centerWidth:.5};
 // One link per computer: ?pc=left, ?pc=center or ?pc=right skips the picker and
 // keeps that character on screen, visitor after visitor. Works with ?distance=.
 const pc=new URLSearchParams(location.search).get('pc');
@@ -124,7 +124,7 @@ async function start(role){
   group?.filmEnded();
   const view=group?.view();
   if(!view?.connected)return again();
-  if(view.phase!=='collect')return standBy();
+  if(due(view))return standBy();
   const cue=inviteCue(role,view.done);
   if(cue==='ready')return standBy();
   mode='invite';
@@ -151,7 +151,7 @@ async function start(role){
  function loadFinale(){
   finale.muted=true;finale.playbackRate=1;
   const tell=()=>{if(mode==='finale')group.finaleReady(finale.duration||null);};
-  const url=finaleBlob||src('finale')+'?v=5'; // raise v when a finale film is replaced
+  const url=finaleBlob||src('finale')+'?v=6'; // raise v when a finale film is replaced
   if(!finale.src.endsWith(url))finale.src=url;
   finale.currentTime=0;
   if(finale.readyState>=3)tell();else finale.addEventListener('canplay',tell,{once:true});
@@ -168,7 +168,7 @@ async function start(role){
    if(passed()<-.004)return passed()<-.3?setTimeout(wait,100):requestAnimationFrame(wait);
    if(passed()>(finale.duration||20))return over();
    if(passed()>.1)finale.currentTime=passed(); // joined late
-   finale.muted=role!=='center'; // the whole scene's sound comes from the middle
+   finale.muted=false; // each film carries what is heard on its own side; the music is in the center one
    try{await finale.play();}
    catch(e){if(e.name==='NotAllowedError'){finale.muted=true;await finale.play().catch(()=>{});}}
    if(!mine())return;
@@ -178,13 +178,17 @@ async function start(role){
     if(passed()>(finale.duration||20)+1)return over();
     if(finale.paused||finale.seeking||finale.readyState<2)return;
     const fix=MLClock.computeDriftCorrection(passed(),finale.currentTime,
-     role==='center'?{}:{gain:2,maxRateAdjust:.12}); // silent screens may catch up faster
+     role==='center'?{}:{gain:2,maxRateAdjust:.06}); // the music screen is nudged most gently
     if(fix.action==='seek')finale.currentTime=fix.to;else finale.playbackRate=fix.rate;
     drift=fix.drift;
    },400);
   })();
  }
  let drift=null;
+ // The finale is coming or running, and not already at its end.
+ function due(view){
+  return view.connected&&(view.phase==='prepare'||view.phase==='play'&&group.serverNow()<view.startAt+((view.sec||20)-2)*1000);
+ }
  // Called whenever the leading screen has news or the connection comes or goes.
  function onGroup(view){
   if(finished||$('scene').hidden)return;
@@ -194,12 +198,12 @@ async function start(role){
    // Called off, or cut off before a start time arrived: greet visitors again.
    else if(scheduled===null&&(view.phase==='collect'||lostAt&&performance.now()-lostAt>15000))again();
    else if(view.phase==='prepare'&&finale.readyState>=3)group.finaleReady(finale.duration||null);
-  }else if(view.connected&&view.phase!=='collect'&&(!playing||mode==='invite'))standBy();
+  }else if(due(view)&&(!playing||mode==='invite'))standBy();
  }
  async function joinScreens(){
   if(!window.isSecureContext)return;
   document.fonts.load('300 40px "Noto Sans KR Light"','순희').catch(()=>{});
-  fetch(src('finale')+'?v=5').then(r=>r.ok?r.blob():null).then(b=>{if(b){finaleBlob=URL.createObjectURL(new Blob([b],{type:'video/mp4'}));if(mode!=='finale')finale.src=finaleBlob;}}).catch(()=>{});
+  fetch(src('finale')+'?v=6').then(r=>r.ok?r.blob():null).then(b=>{if(b){finaleBlob=URL.createObjectURL(new Blob([b],{type:'video/mp4'}));if(mode!=='finale')finale.src=finaleBlob;}}).catch(()=>{});
   let saved=null;
   try{saved=JSON.parse(sessionStorage.getItem('mlRound'));}catch{}
   let last='';
@@ -220,8 +224,8 @@ async function start(role){
  if(finished)return;
  show('greeting');
  const canvas=document.createElement('canvas'),g=canvas.getContext('2d',{willReadFrequently:true});
- canvas.width=320;canvas.height=Math.round(320*cam.videoHeight/cam.videoWidth);
- worker=new Worker('recognizer.worker.js');worker.onerror=fail;
+ canvas.width=480;canvas.height=Math.round(480*cam.videoHeight/cam.videoWidth);
+ worker=new Worker('recognizer.worker.js?v=6');worker.onerror=fail;
  function lost(){
   hold.reset();light.classList.remove('visible');
   if(pending){pending=false;clips.front.playbackRate=1;}
